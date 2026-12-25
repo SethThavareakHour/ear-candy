@@ -10,24 +10,66 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Elsie+Swash+Caps:wght@900&family=Elsie:wght@400;900&family=Hanken+Grotesk:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/site.css">
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<!-- needed first: written by tools/weigh.mjs -->
+<link rel="modulepreload" href="js/shell.js" data-kb="6">
+<link rel="modulepreload" href="lib/stage.js" data-kb="2">
+<link rel="modulepreload" href="vendor/three/build/three.module.js" data-kb="92">
+<link rel="modulepreload" href="vendor/three/build/three.core.js" data-kb="105">
+<link rel="modulepreload" href="lib/kit.js" data-kb="6">
+<link rel="modulepreload" href="js/sizes.js" data-kb="1">
+<link rel="modulepreload" href="vendor/three/addons/loaders/GLTFLoader.js" data-kb="14">
+<link rel="modulepreload" href="vendor/three/addons/utils/BufferGeometryUtils.js" data-kb="5">
+<link rel="modulepreload" href="vendor/three/addons/utils/SkeletonUtils.js" data-kb="2">
+<link rel="modulepreload" href="js/order.js" data-kb="1">
+<link rel="modulepreload" href="js/home.js" data-kb="6">
+<link rel="modulepreload" href="js/cups.js" data-kb="1">
+<link rel="modulepreload" href="js/backdrops/plain.js" data-kb="1">
+<link rel="modulepreload" href="worlds/beo-grace/info.js" data-kb="1">
+<link rel="modulepreload" href="worlds/beo-grace/dress.js" data-kb="4">
+<link rel="modulepreload" href="worlds/noble-prestige/info.js" data-kb="1">
+<link rel="modulepreload" href="worlds/noble-prestige/dress.js" data-kb="3">
+<link rel="modulepreload" href="worlds/noble-prestige/wood.js" data-kb="2">
+<link rel="modulepreload" href="worlds/noble-prestige/grain.js" data-kb="1">
+<link rel="modulepreload" href="worlds/devialet-gemini/info.js" data-kb="1">
+<link rel="modulepreload" href="worlds/devialet-gemini/dress.js" data-kb="3">
+<link rel="preload" as="fetch" crossorigin href="models/lite/beo-grace.glb" data-kb="179">
+<link rel="preload" as="fetch" crossorigin href="models/lite/noble-prestige.glb" data-kb="205">
+<link rel="preload" as="fetch" crossorigin href="models/lite/devialet-gemini.glb" data-kb="234">
+<!-- /needed first -->
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
 <header id="bar"><a href="#box" id="home">Meli</a><button id="sound" type="button" aria-pressed="false">Sound off</button></header>
 <nav id="dots" aria-label="The three pairs"></nav>
+<div id="wait" role="status"><p>Unpacking the box…</p><i><b></b></i></div>
 <main id="main">
   <section id="box">
     <h1>Meli</h1>
     <p>Greek for honey, and one letter away from <i>melos</i>, song. Three of the finest pairs of earbuds made today, each in a small world of its own. Pick one.</p>
     <ul id="tray"></ul>
-    <p id="wait" role="status">Unpacking the box…</p>
   </section>
   <div id="worlds"></div>
   <section id="choose"></section>
 </main>
 <script>
-// plain script, so that even an old browser can say why it shows nothing
-setTimeout(function () { if (!window.__ready) document.getElementById("wait").textContent = "importmap" in HTMLScriptElement.prototype || (HTMLScriptElement.supports && HTMLScriptElement.supports("importmap")) ? "Still unpacking. The first visit takes longer on a slow connection." : "This browser is too old to show the 3D. Update it, or open this page in Chrome or Safari."; }, 8000);
+// The status while the box is on its way. A plain script, so that it runs at once and even an old browser can say why nothing comes.
+(function () {
+  var box = document.getElementById("wait"), text = box.firstElementChild, bar = box.lastElementChild.firstElementChild, t0 = Date.now(), moved = t0, last = -1, all = 0;
+  var need = [].map.call(document.querySelectorAll("link[data-kb]"), function (l) { var kb = +l.getAttribute("data-kb"); all += kb; return { url: l.href, kb: kb }; });
+  var modern = !HTMLScriptElement.supports ? false : HTMLScriptElement.supports("importmap");
+  window.__status = function (words, share) { box.hidden = !words; if (words && text.textContent !== words) text.textContent = words; bar.parentNode.hidden = share == null; if (share != null) bar.style.transform = "scaleX(" + Math.max(0.02, Math.min(1, share)) + ")"; };
+  if (!modern) return __status("This browser is too old to show the 3D. Update it, or open this page in a newer Chrome or Safari.");
+  var timer = setInterval(look, 250); look();
+  function look() {
+    if (window.__opened) return clearInterval(timer);
+    var here = {}, got = 0, now = Date.now(); performance.getEntriesByType("resource").forEach(function (e) { if (e.responseEnd) here[e.name] = 1; }); need.forEach(function (n) { if (here[n.url]) got += n.kb; });
+    if (got !== last) { last = got; moved = now; }
+    if (got >= all) return __status("Warming up the 3D\u2026", 1);
+    var secs = (now - t0) / 1000, left = got ? (all - got) / (got / secs) : 0, words = "Unpacking the box, " + Math.round(got / all * 100) + "%";
+    if (now - moved > 15000) words = "Your connection is slow. Still unpacking, " + Math.round(got / all * 100) + "%"; else if (secs > 4 && left > 8) words += left > 90 ? ", about " + Math.round(left / 60) + " minutes left" : ", about " + Math.ceil(left / 5) * 5 + " seconds left";
+    __status(words, got / all);
+  }
+})();
 </script>
 <script type="module" src="js/shell.js"></script>
 </body>

@@ -1,4 +1,5 @@
 // Shared runtime toolkit for every world. Units in every scene: millimetres, Y up.
+import { sizes } from '../js/sizes.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -80,9 +81,14 @@ export function patch(mat, { uniforms = {}, head = '', vertex = '', color = '', 
 }
 
 // ───────── models
-const gltf = new GLTFLoader(), raw = new Map();
+const gltf = new GLTFLoader(), raw = new Map(), got = new Map(), detail = matchMedia('(max-width: 600px), (max-height: 600px)').matches ? 'mid/' : ''; // phones get the medium model
+const modelUrl = (name) => new URL(`../models/${name}.${MODEL}`, import.meta.url).href;
+/** Phones fetch only the world that was picked, so that nothing competes with it. */
+export const eager = !detail;
+/** How much of a world's model has arrived, 0..1 (0 while unknown). */
+export const loadShare = (slug) => (got.get(modelUrl(detail + slug)) || 0) / sizes[detail + slug];
 const MODEL = 'glb'; // tools/pack.mjs turns this into 'js': the same model as text, which every viewer of the published page may load
-const openModel = async (url) => { if (MODEL === 'glb') return gltf.loadAsync(url); const t = atob((await import(url)).default), b = new Uint8Array(t.length); for (let i = 0; i < b.length; i++) b[i] = t.charCodeAt(i); return gltf.parseAsync(b.buffer, ''); };
+const openModel = async (url) => { if (MODEL === 'glb') return gltf.loadAsync(url, (e) => got.set(url, e.loaded)); const t = atob((await import(url)).default), b = new Uint8Array(t.length); for (let i = 0; i < b.length; i++) b[i] = t.charCodeAt(i); return gltf.parseAsync(b.buffer, ''); };
 const fetchModel = (url) => { if (!raw.has(url)) raw.set(url, openModel(url).catch((e) => { raw.delete(url); throw e; })); return raw.get(url); };
 const floats = (a) => { const o = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) o[i * a.itemSize + k] = a.getComponent(i, k); return new THREE.BufferAttribute(o, a.itemSize); };
 
@@ -91,7 +97,7 @@ const floats = (a) => { const o = new Float32Array(a.count * a.itemSize); for (l
  * Part geometry is in group space (mm), so vLocal in shaders matches the forge coordinates (minus the group pivot).
  */
 export async function loadModel(slug, { lite = false } = {}) {
-  const url = new URL(`../models/${lite ? 'lite/' : ''}${slug.trim()}.${MODEL}`, import.meta.url).href;
+  const url = modelUrl((lite ? 'lite/' : detail) + slug.trim());
   const src = (await fetchModel(url)).scene.children[0], root = src.clone(true), parts = {}, groups = {}, mats = {};
   root.scale.setScalar(1);
   root.traverse((o) => {

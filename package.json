@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node tools/serve.mjs",
     "bake": "node forge/bake.mjs",
+    "prep": "node tools/weigh.mjs",
     "shoot": "node tools/shoot.mjs"
   },
   "dependencies": {
@@ -12,6 +13,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",
     "sharp": "^0.35.6"
   }

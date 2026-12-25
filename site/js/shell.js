@@ -1,5 +1,5 @@
 import { Stage, safeRect, panelAlpha } from '../lib/stage.js';
-import { clamp, damp, lerp, smooth } from '../lib/kit.js';
+import { clamp, damp, lerp, smooth, loadShare } from '../lib/kit.js';
 import { order } from './order.js';
 
 const $ = (s, r = document) => r.querySelector(s), el = (t, a = {}, ...kids) => { const n = Object.assign(document.createElement(t), a); n.append(...kids.filter((k) => k != null)); return n; };
@@ -34,8 +34,8 @@ const input = { pointer: { x: 0, y: 0 }, yaw: 0, pitch: 0, vy: 0, tap: false, do
 export const shell = { stage, slugs, infos, sections, input, home: null, veil: null, look: { paper: '#f3c9d3', ink: '#3a1420' } };
 shell.setLook = (l) => { Object.assign(shell.look, l); for (const k of ['paper', 'ink']) { document.documentElement.style.setProperty('--home-' + k, shell.look[k]); if (!cur) document.body.style.setProperty('--' + k, shell.look[k]); } };
 // say what is going on: null = all is well, otherwise a reason
-const wait = $('#wait'); shell.waiting = (why) => { wait.hidden = !why; if (why) wait.textContent = { models: 'The earbuds could not be downloaded. Check your connection, then reload the page.', lost: 'The 3D picture stopped, which can happen when a phone runs low on memory. Reload the page to bring it back.', no3d: 'This browser cannot show 3D, so here are the words on their own. To see the earbuds, open this page in Chrome or Safari, and check that hardware acceleration is on.', broken: 'The 3D part of this page did not start. Reload it, or try another browser.' }[why]; };
-if (!stage) shell.waiting('no3d'); canvas.addEventListener('webglcontextlost', () => shell.waiting('lost')); canvas.addEventListener('webglcontextrestored', () => shell.waiting(null));
+shell.waiting = (why) => { window.__opened = true; window.__status(why && { models: 'The earbuds could not be downloaded. Check your connection, then reload the page.', world: 'This world could not be downloaded. Check your connection, then reload the page.', lost: 'The 3D picture stopped, which can happen when a phone runs low on memory. Reload the page to bring it back.', no3d: 'This browser cannot show 3D, so here are the words on their own. To see the earbuds, open this page in Chrome or Safari, and check that hardware acceleration is on.', broken: 'The 3D part of this page did not start. Reload it, or try another browser.' }[why]); shell.stuck = !!why; };
+if (!stage) { $('#box').append($('#wait')); shell.waiting('no3d'); } canvas.addEventListener('webglcontextlost', () => shell.waiting('lost')); canvas.addEventListener('webglcontextrestored', () => shell.waiting(null));
 
 for (const { pin } of sections.values()) {
   pin.addEventListener('pointerdown', (e) => { if (e.target.closest('a,button')) return; input.down = { x: e.clientX, y: e.clientY, yaw: input.yaw, pitch: input.pitch, moved: 0 }; pin.setPointerCapture(e.pointerId); });
@@ -65,7 +65,7 @@ function aperture(i, p, over, open, born = 1) {
   const sh = (over || 0) * h * (p < 0.5 ? 1 : -1);
   return k >= 1 && !over ? 'none' : `inset(${h / 2 - H + sh}px ${w / 2 - W}px ${h / 2 - H - sh}px ${w / 2 - W}px round ${r}px)`;
 }
-let cur = null, open = 0, born = 0;
+let cur = null, open = 0, born = 0, held = 0;
 function paint(slug, p, over, dt, extra = {}) {
   const s = sections.get(slug), i = s.i, portrait = innerHeight > innerWidth, al = panelAlpha(p);
   s.panels.forEach((n, k) => { n.style.opacity = al[k]; n.style.visibility = al[k] > 0.01 ? 'visible' : 'hidden'; });
@@ -74,6 +74,9 @@ function paint(slug, p, over, dt, extra = {}) {
   input.tap = false; open = extra.settled ? 1 : damp(open, ok ? 1 : 0, 3.2, dt); born = extra.settled ? 1 : damp(born, ok ? 1 : 0, 5, dt);
   canvas.style.clipPath = aperture(i, p, over, open, born); canvas.style.visibility = ok ? 'visible' : 'hidden';
   if (ok) document.documentElement.dataset.live = slug;
+  if (!stage || shell.stuck) return; const box = $('#wait'); held = ok ? 0 : held + dt;
+  if (ok) { if (box.classList.contains('inside')) { box.classList.remove('inside'); window.__status(''); } }
+  else if (held > 0.3) { window.__opened = true; box.classList.add('inside'); if (stage.worlds.get(slug)?.error) return shell.waiting('world'); const k = loadShare(slug); window.__status(k >= 1 ? 'Setting the scene…' : `Entering ${i.name}` + (k > 0 ? `, ${Math.round(k * 100)}%` : '…'), k); }
 }
 
 let last = performance.now(), slow = 0, frames = 0;
@@ -88,9 +91,9 @@ function tick(now) {
     if (slug) { const n = slugs.indexOf(slug); useFonts(slug); useFonts(slugs[n + 1]); stage?.keep([slug, slugs[n + 1], slugs[n - 1]].filter(Boolean).slice(0, 2)); stage?.load(slug).then(() => cur === slug && setTimeout(() => cur === slug && slugs[n + 1] && stage.load(slugs[n + 1]), 1200), () => {}); }
   }
   shell.listen?.();
-  if (slug) paint(slug, p, over, dt); else if (home && shell.home) { delete document.documentElement.dataset.live; shell.home(dt, now); } else canvas.style.visibility = 'hidden';
+  if (slug) paint(slug, p, over, dt); else if (home && shell.home) { if (held) { held = 0; $('#wait').classList.remove('inside'); if (!shell.stuck) window.__status(''); } delete document.documentElement.dataset.live; shell.home(dt, now); } else canvas.style.visibility = 'hidden';
   // keep it fluid on modest GPUs: shed resolution before shedding frames
-  if (stage && slug && document.visibilityState === 'visible') { frames++; slow += dt > 1 / 42 ? 1 : 0; if (frames > 90) { if (slow > 45 && stage.scale > 0.5) { stage.scale *= 0.8; stage.resize(innerWidth, innerHeight); } frames = slow = 0; } }
+  if (stage && (slug || (home && shell.opened)) && document.visibilityState === 'visible') { frames++; slow += dt > 1 / 42 ? 1 : 0; if (frames > 90) { if (slow > 45 && stage.scale > 0.5) { stage.scale *= 0.8; stage.resize(innerWidth, innerHeight); } frames = slow = 0; } }
 }
 addEventListener('resize', () => stage?.resize(innerWidth, innerHeight));
 

@@ -54,17 +54,19 @@ if (!isMainThread) {
   const glb = writeGLB({ name: slug, materials: spec.materials, pivots: spec.pivots, parts: spec.parts.map((p, i) => ({ ...p, mesh: out[i] })) });
   mkdirSync(path.join(root, 'site/models'), { recursive: true });
   writeFileSync(path.join(root, 'site/models', `${slug}.glb`), glb);
-  // a light copy (~10x smaller) for the opening box
+  // a light copy (~10x smaller) for the opening box, which never shows the charging case
   const { MeshoptSimplifier } = await import('meshoptimizer/simplifier'); await MeshoptSimplifier.ready;
-  const lite = spec.parts.filter((p) => !p.noLite).map((p) => {
-    const m = out[spec.parts.indexOf(p)], [I] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(m.index), m.position, 3, m.normal, 3, [0.35, 0.35, 0.35], null, 0, 0.045, ['ErrorAbsolute']);
+  // and a medium one for phones, where nobody can see the last hundredth of a millimetre
+  const lighter = (parts, err, w) => parts.map((p) => {
+    const m = out[spec.parts.indexOf(p)], [I] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(m.index), m.position, 3, m.normal, 3, [w, w, w], null, 0, err, ['ErrorAbsolute']);
     const map = new Map(), idx = new Uint32Array(I.length); I.forEach((v, k) => { if (!map.has(v)) map.set(v, map.size); idx[k] = map.get(v); });
     const pick = (a, n) => { const o = new Float32Array(map.size * n); for (const [v, k] of map) for (let c = 0; c < n; c++) o[k * n + c] = a[v * n + c]; return o; };
     return { ...p, mesh: { position: pick(m.position, 3), normal: pick(m.normal, 3), uv: m.uv && pick(m.uv, 2), index: idx } };
   }).filter((p) => p.mesh.index.length);
-  mkdirSync(path.join(root, 'site/models/lite'), { recursive: true });
-  const lg = writeGLB({ name: slug, materials: spec.materials, pivots: spec.pivots, parts: lite }); writeFileSync(path.join(root, 'site/models/lite', `${slug}.glb`), lg);
-  console.log(`site/models/lite/${slug}.glb  ${(lg.length / 1e3).toFixed(0)} KB`);
+  for (const [dir, parts] of [['lite', lighter(spec.parts.filter((p) => !p.noLite && !/^(case|lid)/.test(p.group || '')), 0.045, 0.35)], ['mid', lighter(spec.parts, 0.014, 0.35)]]) {
+    mkdirSync(path.join(root, 'site/models', dir), { recursive: true }); const g = writeGLB({ name: slug, materials: spec.materials, pivots: spec.pivots, parts }); writeFileSync(path.join(root, 'site/models', dir, `${slug}.glb`), g);
+    console.log(`site/models/${dir}/${slug}.glb  ${(g.length / 1e3).toFixed(0)} KB  ${parts.reduce((s, p) => s + p.mesh.index.length / 3, 0)} tris`);
+  }
   const tris = out.reduce((s, m) => s + m.index.length / 3, 0);
   console.log(`site/models/${slug}.glb  ${(glb.length / 1e6).toFixed(2)} MB  ${tris} tris  ${((performance.now() - t0) / 1000).toFixed(1)}s`);
   process.exit(0);

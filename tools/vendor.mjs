@@ -1,0 +1,4 @@
+// Copy three.js and the addons in use from node_modules into site/vendor/three, without comments and spare spaces: node tools/vendor.mjs
+import { build } from 'esbuild'; import { readdirSync, statSync } from 'node:fs'; import { join } from 'node:path';
+const V = 'site/vendor/three', walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith('.js') ? [join(d, e.name)] : []));
+for (const f of walk(V)) { const from = f.replaceAll('\\', '/').replace(V + '/addons', 'node_modules/three/examples/jsm').replace(V + '/build', 'node_modules/three/build'), a = statSync(f).size; await build({ entryPoints: [from], outfile: f, allowOverwrite: true, minify: true, format: 'esm', target: 'es2022', legalComments: 'inline' }); console.log(f, a, '->', statSync(f).size); }

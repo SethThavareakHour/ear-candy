@@ -63,7 +63,7 @@ export async function openBox(shell, { slugs, infos, go }) {
     const a = document.createElement('a'); a.href = `#${slug}`; a.innerHTML = '<span></span><small></small>'; a.children[0].textContent = c.short || inf.name; a.children[1].textContent = inf.maker;
     const li = document.createElement('li'); li.append(a); list.append(li);
     const cell = { slug, g, pair, a, c, lift: 0, want: 0, spin: 0, seen: 0, ok: false }; cells.push(cell);
-    a.addEventListener('pointerenter', () => { clearTimeout(warm); warm = setTimeout(() => { stage.keep([slug]); stage.load(slug).catch(() => {}); }, 180); }); // hovering is a promise: get that world ready
+    a.addEventListener('pointerenter', () => { if (!kit.eager) return; clearTimeout(warm); warm = setTimeout(() => { stage.keep([slug]); stage.load(slug).catch(() => {}); }, 180); }); // hovering is a promise: get that world ready
     for (const [e, v] of [['pointerenter', 1], ['pointerleave', 0], ['focus', 1], ['blur', 0]]) a.addEventListener(e, () => (cell.want = v));
     a.addEventListener('click', (e) => { e.preventDefault(); dive(i); });
   });
@@ -76,18 +76,19 @@ export async function openBox(shell, { slugs, infos, go }) {
     const s = (c) => (18 / rad) * (c.scale || 1), one = new THREE.Group(), two = new THREE.Group(), L = kit.mirrored(m.root);
     one.add(m.root); two.add(L); one.scale.setScalar(s(cell.c)); two.scale.setScalar(s(cell.c));
     const p = cell.c.pose || cups._.pose; one.position.set(...p.right.at); one.rotation.set(...p.right.rot); two.position.set(...p.left.at); two.rotation.set(...p.left.rot);
-    cell.pair.add(one, two); cell.one = one; cell.two = two; cell.ok = true;
+    const both = new THREE.Group(); both.add(one, two); await first; stage.apply(look); await stage.compile(both, cam, scene); cell.pair.add(both); cell.one = one; cell.two = two; cell.ok = true;
   };
-  const ready = Promise.all(cells.map((c) => fill(c).catch((e) => console.error(c.slug, e)))).then(() => r.compileAsync(scene, cam)).catch((e) => console.error(e)); // one lost model must not keep the box shut
 
   // everything around the box: see backdrops/README.md
   const name = (new URLSearchParams(location.search).get('backdrop') || backdrop).replace(/[^a-z-]/g, ''), back = await (await import(`./backdrops/${name}.js`)).default({ THREE, kit, scene, renderer: r, calm, box, lid, sun, mats: { card, gold, cocoa }, cam });
   shell.setLook(back.look); const bf = { t: 0, dt: 0, open: 0, hover: -1, hoverK: 0, pointer: { x: 0, y: 0 }, away: 0, dive: 0, spots: [] };
+  // the closed box first, then the earbuds one pair at a time; one lost model must not keep the box shut
+  const look = { exposure: 1, toneMapping: THREE.NeutralToneMapping }; let drawable = false; stage.apply(look); const first = stage.compile(scene, cam).catch((e) => console.error(e)).then(() => (drawable = true)), ready = Promise.all(cells.map((c) => fill(c).catch((e) => console.error(c.slug, e))));
   let t = 0, open = 0, diving = null, loaded = false; ready.then(() => { loaded = true; shell.waiting?.(cells.every((c) => !c.ok) ? 'models' : null); });
   const v = new THREE.Vector3(), at = new THREE.Vector3(), pos = new THREE.Vector3();
   function dive(i) { if (diving) return; if (calm) return go(cells[i].slug); diving = { i, k: 0 }; clearTimeout(warm); stage.keep([cells[i].slug]); stage.load(cells[i].slug).catch(() => {}); document.body.style.setProperty('--paper', infos.get(cells[i].slug).paper); }
   function frame(dt) {
-    layout(); makeLid(); const w = innerWidth, h = innerHeight, portrait = h > w, y = scrollY; t += dt; if (loaded) open = Math.min(1, open + dt / (calm ? 0.01 : 2.6));
+    if (!drawable) return; layout(); makeLid(); const w = innerWidth, h = innerHeight, portrait = h > w, y = scrollY; t += dt; if (loaded) open = Math.min(1, open + dt / (calm ? 0.01 : 2.6));
     // the box sits in the lower part of the page, under the title
     const areaTop = (words.offsetTop + words.offsetHeight) / h + (portrait ? 0.015 : 0.03), areaH = 1 - areaTop - 0.015, tilt = portrait ? 1.05 : 0.86, half = Math.tan((10 * Math.PI) / 180);
     const needW = (W + (portrait ? 62 : 44)) / 2 / (half * (w / h)), needH = (D * Math.sin(tilt) + 44) / 2 / half / areaH, dist = Math.max(needW, needH);
@@ -104,13 +105,18 @@ export async function openBox(shell, { slugs, infos, go }) {
       c.a.classList.toggle('up', c.want > 0);
     });
     const away = clamp(y / (h * 0.42), 0, 1), fade = 1 - smooth(0.1, 0.8, away); list.style.opacity = diving ? 1 - diving.k * 3 : smooth(0.75, 1, open) * fade;
-    for (const n of title) n.style.opacity = diving ? 1 - smooth(0, 0.4, diving.k) : 1; if (open >= 1 && !diving && !warm) warm = setTimeout(() => stage.load(slugs[0]).catch(() => {}), 900);
+    for (const n of title) n.style.opacity = diving ? 1 - smooth(0, 0.4, diving.k) : 1; if (kit.eager && open >= 1 && !diving && !warm) warm = setTimeout(() => stage.load(slugs[0]).catch(() => {}), 900);
+    shell.opened = open >= 1;
+    if (!loaded) { // the status sits on the lid, or beside it when the box is a column
+      const P = (a, b, d) => { v.set(a, b, d).project(cam); return [(v.x * 0.5 + 0.5) * w, (0.5 - v.y * 0.5) * h]; }, m = P(0, 28, 0), e = P(W / 2 + 6, 24, 0)[0], q = document.querySelector('#wait').style, put = (x, y, z) => { q.setProperty('--wx', x + 'px'); q.setProperty('--wy', y + 'px'); q.setProperty('--ww', z + 'px'); };
+      if (cols === 1) put((e + w - 44) / 2, m[1], w - 60 - e); else put(m[0], m[1], Math.min(380, w - 72));
+    }
     const k = 1 - ease.sine(away), e = diving ? 1 - smooth(0.62, 1, diving.k) : 1, R = Math.hypot(w, h) * 0.55 * Math.min(k, e);
     stage.canvas.style.visibility = 'visible'; stage.canvas.style.clipPath = R > Math.hypot(w, h) * 0.54 ? 'none' : `circle(${R}px at 50% ${h * (diving ? 0.5 : 0.5) - y * 0.4}px)`;
     if (away < 1) {
       const on = cells.findIndex((c) => c.want > 0); if (on >= 0) bf.hover = on; bf.hoverK = damp(bf.hoverK, on >= 0 ? 1 : 0, 4, dt);
       Object.assign(bf, { t, dt, open, away, dive: diving?.k ?? 0, w, h, portrait, W, D, cam }); bf.pointer.x = damp(bf.pointer.x, shell.input.pointer.x, 3, dt); bf.pointer.y = damp(bf.pointer.y, shell.input.pointer.y, 3, dt); bf.spots.length = 0; for (const c of cells) bf.spots.push(c.g.position); back.update?.(bf);
-      stage.apply({ exposure: 1, toneMapping: THREE.NeutralToneMapping }); r.info.reset(); r.render(scene, cam); }
+      stage.apply(look); r.info.reset(); r.render(scene, cam); }
     if (diving?.k >= 1) { const s = cells[diving.i].slug; diving = null; cells.forEach((c) => (c.want = 0)); go(s); }
   }
   shell.home = frame; shell.homeReady = ready;

@@ -10,11 +10,17 @@ export class Stage {
     this.canvas = canvas; this.calm = calm; this.worlds = new Map(); this.dpr = Math.min(devicePixelRatio || 1, 2); this.scale = 1;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', outputBufferType: THREE.HalfFloatType }));
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping;
+    r.debug.checkShaderErrors = /[?&](manual|backdrop)\b/.test(location.search); // asking for errors makes the browser wait for every shader
     r.info.autoReset = false; this.resize(innerWidth, innerHeight);
   }
   resize(w, h) {
     this.w = w; this.h = h; this.renderer.setPixelRatio(this.dpr * this.scale); this.renderer.setSize(w, h, false);
     for (const s of this.worlds.values()) s.world?.resize?.(w, h);
+  }
+  /** Build shaders in the background. Drawing before they are ready would freeze the page, for a very long time on a phone. */
+  compile(what, camera, scene = null) {
+    // against the same kind of buffer the frame is drawn into, or every shader is built twice
+    const r = this.renderer, rt = (this.hf ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), was = r.getRenderTarget(); r.setRenderTarget(rt); const done = r.compileAsync(what, camera, scene); r.setRenderTarget(was); return done;
   }
   /** Start (or reuse) a world. Resolves when compiled and ready to draw. */
   load(slug) {
@@ -27,8 +33,7 @@ export class Stage {
       if (s.dead) { kit.disposeScene(world.scene); world.dispose?.(); return null; }
       s.world = world; world.resize?.(this.w, this.h);
       world.update({ ...s.f, w: this.w, h: this.h }); this.apply(world);
-      // compile against the same kind of buffer the frame is drawn into, or every shader is built twice
-      const r = this.renderer, rt = (this.hf ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); r.setRenderTarget(rt); const done = r.compileAsync(world.scene, world.camera); r.setRenderTarget(null); await done;
+      await this.compile(world.scene, world.camera);
       s.ok = true; return s;
     })();
     s.ready.catch((e) => { s.error = e; console.error(`[${slug}]`, e); });
