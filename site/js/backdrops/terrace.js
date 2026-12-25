@@ -1,4 +1,5 @@
 // Midday on a Greek island, from above: pale limewashed plaster, one low step, and the soft shadows of an olive branch and a bougainvillea moving in the breeze.
+import { blanket } from './blanket.js';
 export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
   const { clamp, damp, lerp, smooth, ease, seeded, TAU } = kit, { Vector2: V2, Vector3: V3, Vector4: V4 } = THREE;
   const paper = '#f5f0e8', ink = '#2c3a36', dusk = { paper: '#ecd9cd', ink: '#3a2a33' };
@@ -63,6 +64,7 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
   const draw = (sc, cam, rt) => { const old = renderer.getRenderTarget(), c = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha(); renderer.setRenderTarget(rt); renderer.setClearColor(white, 1); renderer.clear(); renderer.render(sc, cam); renderer.setRenderTarget(old); renderer.setClearColor(c, a); };
   { const s = new THREE.Scene(); bake.frustumCulled = false; s.add(bake); draw(s, flat, wall); }
 
+  const SHOWN = 'vec3 shown(vec3 c){ float p = max(c.r, max(c.g, c.b)); return c * (p > .76 ? (.0576 / (1.002 - min(p, .985)) + .52) / p : 1.) + .04; }'; // undoes the tone curve, so the colours in the shaders below are the ones on screen
   // the ground: two levels and the painted edge between them, one sheet bent over a step
   const H = 13, prof = [[900, 0, -900], [200, 0, -200], [60, 0, -60], [20, 0, -20], [6, 0, -6]]; for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; prof.push([3 - 3 * Math.sin(a), 3 - 3 * Math.cos(a), i * 0.9 - 3]); }
   for (let i = 0; i <= 7; i++) { const a = (i / 7) * Math.PI / 2; prof.push([-3 + 3 * Math.cos(a), H - 3 + 3 * Math.sin(a), H - 4.5 + i * 0.67]); } for (const d of [6, 10, 16, 30, 70, 200, 700, 1800]) prof.push([-d, H, H + d - 3]);
@@ -72,7 +74,7 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
   const plaster = new THREE.ShadowMaterial({ transparent: false }), own = { ...U, uWall: { value: wall.texture }, uDusk: { value: 0 } }; kit.patch(plaster, { uniforms: own, vertex: 'vN = normal; vA = along;' });
   const first = plaster.onBeforeCompile; plaster.onBeforeCompile = (s) => { first(s); s.vertexShader = 'attribute float along; varying vec3 vN; varying float vA;\n' + s.vertexShader;
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vN; varying float vA; uniform sampler2D uWall; uniform float uDusk; uniform vec3 uSun; uniform vec4 uBox; ${LEAF}
-      vec3 shown(vec3 c){ float p = max(c.r, max(c.g, c.b)); return c * (p > .76 ? (.0576 / (1.002 - min(p, .985)) + .52) / p : 1.) + .04; } // undoes the tone curve, so colours below are the ones on screen
+      ${SHOWN}
       void main() {`).replace(/gl_FragColor = vec4\( color[^;]*;/, `
       vec3 P = vWorld; vec4 a = texture2D(uWall, P.xz / 560.), b = texture2D(uWall, P.zx / 128. + vec2(.37, .11) + P.y * .01);
       vec2 g = (a.xy - .5) * .8 + (b.xy - .5) * .75; vec3 N = normalize(normalize(vN) - vec3(g.x, 0., g.y));
@@ -85,6 +87,7 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
       c += vec3(.06, .015, -.01) * leaf.g * max(1. - leaf.g, 0.) * (1. - paint) * step(.5, light.r + .5); c += vec3(.0, .012, .01) * exp(-max(-vA, 0.) / 9.) * low * (1. - paint);
       gl_FragColor = vec4(shown(c), 1.);`); };
   const ground = new THREE.Mesh(step, plaster); ground.receiveShadow = true; ground.frustumCulled = false; scene.add(ground);
+  const throw_ = blanket({ THREE, kit, own, LEAF, SHOWN, H, draw, flat }); scene.add(throw_.mesh);
 
   // the same leaf light falls on the box and its foil
   const dapple = (m) => { if (m.userData.dappled) return; m.userData.dappled = true; if (!m.userData.uniforms) kit.patch(m, {}); const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'leaf';
@@ -119,7 +122,7 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
       branch(g(-1.3, 1.45), g(-0.35, 0.8), { soft: [13, 11], k: 0.6, bow: 0.1, seed: 21, size: 1.2 });
       branch(g(1.25, 0.1), g(0.35, -0.8), { soft: [2.5, 0.7], bow: 0.25, seed: 3, petals: 1, size: 0.85 });
     }
-    quad.instanceCount = count; for (const k in at) at[k].needsUpdate = true; ground.position.z = -(f.D / 2 + 26); U.uBox.value.set(f.W / 2 + 3, f.D / 2 + 3, 0, 0); scatter(f);
+    quad.instanceCount = count; for (const k in at) at[k].needsUpdate = true; ground.position.z = -(f.D / 2 + 26); U.uBox.value.set(f.W / 2 + 3, f.D / 2 + 3, 0, 0); throw_.lay(f, ground.position.z); scatter(f);
   };
   const tints = [new THREE.Color(0.96, 1.02, 0.98), new THREE.Color(1.06, 1.0, 0.84), new THREE.Color(1.08, 0.94, 0.92)], tint = new THREE.Color(), spot = new V3();
   /** The same terrace late in the day: a low apricot sun, long shadows, lilac in the shade. */
@@ -136,7 +139,7 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
     U.uWind.value = wind; U.uGust.value = calm ? 0.3 : gust; U.uLean.value = calm ? 0 : f.pointer.x * 0.5 + opening * 0.9;
     if (f.hover >= 0) spot.lerp(A.copy(f.spots[f.hover]), 1 - Math.exp(-4 * f.dt)), tint.lerp(tints[f.hover % 3], 1 - Math.exp(-4 * f.dt)); U.uSpot.value.set(spot.x - U.uSlant.value.x * 24, spot.z - U.uSlant.value.y * 24, f.hoverK);
     U.uTint.value.copy(white).lerp(tint, f.hoverK * 0.5); sun.color.set(sunny).multiply(U.uTint.value);
-    lying.forEach((b, i) => { const e = f.quiet && (b.z < -f.D / 2 - 10 || (f.W < f.D && b.z > f.D / 2)) ? 0 : ease.out(clamp(f.open * 1.2 - b.n * 0.035, 0, 1)), /* quiet: words stand here at the end */ k = 1 - e, up = b.z < ground.position.z ? H : 0, n = calm ? 0 : Math.sin(wind * 1.6 + b.n * 2.1) * gust * 0.05; // the breeze that takes the lid brings them in
+    lying.forEach((b, i) => { const e = f.quiet && (b.z < -f.D / 2 - 10 || (f.W < f.D && b.z > f.D / 2)) ? 0 : ease.out(clamp(f.open * 1.2 - b.n * 0.035, 0, 1)), /* quiet: words stand here at the end */ k = 1 - e, up = Math.max(b.z < ground.position.z ? H : 0, (b.up ??= throw_.height(b.x, b.z) + 1.4)), n = calm ? 0 : Math.sin(wind * 1.6 + b.n * 2.1) * gust * 0.05; // the breeze that takes the lid brings them in
       A.set(b.x - k * 110, up + b.lift + Math.sin(k * Math.PI) * 26 + b.s * 0.02, b.z + k * 34); Q.setFromEuler(E.set(b.tip * 0.6 + n + k * 2.2, b.r + k * 5 + n, b.tip + k * 3, 'YXZ')); kin.setMatrixAt(i, M.compose(A, Q, Z.set(b.leaf ? b.s * 0.42 : b.s, b.s, b.s).multiplyScalar(f.quiet ? smooth(0, 0.4, e) : 1))); }); kin.instanceMatrix.needsUpdate = true;
     draw(leafScene, flat, leafMap);
   } };
