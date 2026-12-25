@@ -1,4 +1,4 @@
-:root { --home-paper: #f3c9d3; --home-ink: #3a1420; --paper: var(--home-paper); --ink: var(--home-ink); --body: 'Hanken Grotesk', system-ui, sans-serif; --display: 'Elsie', Georgia, serif; --swash: 'Elsie Swash Caps', 'Elsie', Georgia, serif; }
+:root { --home-paper: #f5f0e8; --home-ink: #2c3a36; --paper: var(--home-paper); --ink: var(--home-ink); --body: 'Hanken Grotesk', system-ui, sans-serif; --display: 'Elsie', Georgia, serif; --swash: 'Elsie Swash Caps', 'Elsie', Georgia, serif; }
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-behavior: auto; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.55 var(--body); overflow-x: clip; -webkit-font-smoothing: antialiased; }

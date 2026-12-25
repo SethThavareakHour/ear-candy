@@ -1,25 +1,16 @@
-// The opening: a confectioner's box. Foil cups, a pair of earbuds in each. Point to lift one out, press to step inside.
+// The opening: a jeweller's case. A soft dish for each pair of earbuds. Point to lift one out, press to step inside.
 import * as kit from '../lib/kit.js';
 import { cups } from './cups.js';
 import { backdrop } from './order.js';
 const { THREE, clamp, damp, lerp, smooth, ease, TAU } = kit;
 
-const CELL = 64, R_TOP = 27, R_BOT = 18, CUP_H = 21;
-const SHADE = (a, b, k) => `diffuseColor.rgb *= mix(${k}, 1., smoothstep(${a.toFixed(1)}, ${b.toFixed(1)}, vWorld.y));`;
+const CELL = 64, WELL = 27;
 
-function foilCup(color) {
-  const N = 44, seg = N * 8, rings = 14, pos = [], idx = [], g = new THREE.BufferGeometry();
-  for (let j = 0; j <= rings; j++) for (let i = 0; i <= seg; i++) {
-    const t = j / rings, a = (i / seg) * TAU, w = Math.abs(((i / 8) % 1) * 2 - 1) * 2 - 1, h = smooth(0.12, 1, t), flare = t * t * 1.6;
-    const r = lerp(R_BOT, R_TOP, t) + w * 1.25 * (0.35 + 0.65 * t) * smooth(0, 0.15, t) + flare;
-    pos.push(Math.cos(a) * r, t * CUP_H + (t > 0.98 ? w * 0.5 : 0) + h * 0, Math.sin(a) * r);
-    if (j < rings && i < seg) { const a0 = j * (seg + 1) + i, b0 = a0 + seg + 1; idx.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1); }
-  }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals();
-  const mat = kit.patch(new THREE.MeshStandardMaterial({ color, metalness: 0.7, roughness: 0.32, side: THREE.DoubleSide, envMapIntensity: 1.5 }), { color: SHADE(2, 25, 0.38) }), grp = new THREE.Group();
-  const wall = new THREE.Mesh(f, mat); wall.castShadow = wall.receiveShadow = true;
-  const base = new THREE.Mesh(new THREE.CircleGeometry(R_BOT + 0.4, 64).rotateX(-Math.PI / 2), kit.patch(new THREE.MeshStandardMaterial({ color, metalness: 0.7, roughness: 0.42 }), { color: 'float d = length(vLocal.xz); diffuseColor.rgb *= mix(.5, .22, smoothstep(4., 18., d)) * (1. + .16 * sin(d * 2.4));' })); base.position.y = 0.3; base.receiveShadow = true;
-  grp.add(wall, base); return grp;
+/** The fine gold line round a dish, and the colour of its floor (left out: the same suede as the rest). */
+function well(color, gold) {
+  const g = new THREE.Group(), ring = new THREE.Mesh(new THREE.TorusGeometry(WELL + 0.7, 0.42, 10, 120).rotateX(Math.PI / 2), gold); ring.position.y = 15.1; ring.castShadow = ring.receiveShadow = true; g.add(ring);
+  if (color) { const floor = new THREE.Mesh(new THREE.CircleGeometry(WELL + 0.3, 72).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: 0.95, envMapIntensity: 0.6 })); floor.position.y = -0.8; floor.receiveShadow = true; g.add(floor); }
+  return g;
 }
 const roundRect = (w, h, r, P = THREE.Shape, cx = 0, cy = 0) => { const s = new P(), x = cx - w / 2, y = cy - h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0); s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2); s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, 1.5 * Math.PI); return s; };
 
@@ -31,16 +22,16 @@ export async function openBox(shell, { slugs, infos, go }) {
   const box = new THREE.Group(); scene.add(box);
 
   const n = slugs.length; let cols = 0, W = 0, D = 0; const cells = [], tray = new THREE.Group(); box.add(tray);
-  const cocoa = kit.patch(new THREE.MeshPhysicalMaterial({ color: '#4a231d', roughness: 0.5, sheen: 0.6, sheenColor: '#c98a72', sheenRoughness: 0.4 }), { color: SHADE(2, 19, 0.16) }), card = new THREE.MeshStandardMaterial({ color: '#f0aebd', roughness: 0.62 }), gold = kit.patch(new THREE.MeshStandardMaterial({ color: '#e2b36b', metalness: 1, roughness: 0.28 }), { color: 'float gs = sin(vWorld.x * .031 + vWorld.z * .045 + .7); diffuseColor.rgb *= .52 + .62 * gs * gs;' });
+  const suede = new THREE.MeshPhysicalMaterial({ color: '#efe6d8', roughness: 0.95, sheen: 0.25, sheenColor: '#fffaf2', sheenRoughness: 0.5, envMapIntensity: 0.6 }), card = new THREE.MeshStandardMaterial({ color: '#f0aebd', roughness: 0.62 }), gold = kit.patch(new THREE.MeshStandardMaterial({ color: '#e2b36b', metalness: 1, roughness: 0.28 }), { color: 'float gs = sin(vWorld.x * .031 + vWorld.z * .045 + .7); diffuseColor.rgb *= .52 + .62 * gs * gs;' });
   const layout = () => {
     const c = Math.min(n, innerWidth / innerHeight < (n > 3 ? 1 : 0.64) ? (n > 3 ? 2 : 1) : n > 3 ? 5 : 3); if (c === cols) return; cols = c;
     const rows = Math.ceil(n / cols); W = cols * CELL + 8; D = rows * CELL + 8;
     for (const m of [...tray.children]) { m.geometry.dispose(); tray.remove(m); }
     const add = (g, m, y) => { const o = new THREE.Mesh(g.rotateX(-Math.PI / 2), m); o.position.y = y; o.castShadow = o.receiveShadow = true; tray.add(o); };
     const top = roundRect(W, D, 5);
-    for (let i = 0; i < cols * rows; i++) { const [x, z] = spot(i); top.holes.push(roundRect(CELL - 5, CELL - 5, 9, THREE.Path, x, -z)); }
-    add(new THREE.ExtrudeGeometry(top, { depth: 14, bevelEnabled: true, bevelSize: 0.7, bevelThickness: 0.7, bevelSegments: 3, curveSegments: 10 }), cocoa, 4);
-    add(new THREE.ExtrudeGeometry(roundRect(W, D, 5), { depth: 1, bevelEnabled: false }), cocoa, 2);
+    for (let i = 0; i < cols * rows; i++) { const [x, z] = spot(i); const o = new THREE.Path(); o.absarc(x, -z, WELL + 0.4, 0, TAU); top.holes.push(o); }
+    add(new THREE.ExtrudeGeometry(top, { depth: 14, bevelEnabled: true, bevelSize: 0.7, bevelThickness: 0.7, bevelSegments: 3, curveSegments: 48 }), suede, 4);
+    add(new THREE.ExtrudeGeometry(roundRect(W, D, 5), { depth: 1, bevelEnabled: false }), suede, 2);
     const wall = (o, t, h, m, y) => { const s = roundRect(W + o * 2, D + o * 2, 5 + o); s.holes.push(roundRect(W + (o - t) * 2, D + (o - t) * 2, 5 + o - t, THREE.Path)); add(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.3, bevelSegments: 2, curveSegments: 10 }), m, y); };
     wall(3.4, 2, 24, card, 0); wall(3.8, 2.7, 0.7, gold, 24.2);
     cells.forEach((k, i) => { const [x, z] = spot(i); k.g.position.set(x, 4, z); });
@@ -59,7 +50,7 @@ export async function openBox(shell, { slugs, infos, go }) {
   };
   let warm = 0; const list = document.querySelector('#tray'), title = [document.querySelector('#box h1'), words]; list.replaceChildren();
   slugs.forEach((slug, i) => {
-    const inf = infos.get(slug), c = cups[slug] || cups._, g = new THREE.Group(), pair = new THREE.Group(); g.add(foilCup(c.foil || inf.paper), pair); box.add(g);
+    const inf = infos.get(slug), c = cups[slug] || cups._, g = new THREE.Group(), pair = new THREE.Group(); g.add(well(c.well, gold), pair); box.add(g);
     const a = document.createElement('a'); a.href = `#${slug}`; a.innerHTML = '<span></span><small></small>'; a.children[0].textContent = c.short || inf.name; a.children[1].textContent = inf.maker;
     const li = document.createElement('li'); li.append(a); list.append(li);
     const cell = { slug, g, pair, a, c, lift: 0, want: 0, spin: 0, seen: 0, ok: false }; cells.push(cell);
@@ -80,7 +71,7 @@ export async function openBox(shell, { slugs, infos, go }) {
   };
 
   // everything around the box: see backdrops/README.md
-  const name = (new URLSearchParams(location.search).get('backdrop') || backdrop).replace(/[^a-z-]/g, ''), back = await (await import(`./backdrops/${name}.js`)).default({ THREE, kit, scene, renderer: r, calm, box, lid, sun, mats: { card, gold, cocoa }, cam });
+  const name = (new URLSearchParams(location.search).get('backdrop') || backdrop).replace(/[^a-z-]/g, ''), back = await (await import(`./backdrops/${name}.js`)).default({ THREE, kit, scene, renderer: r, calm, box, lid, sun, mats: { card, gold, suede }, cam });
   shell.setLook(back.look); const bf = { t: 0, dt: 0, open: 0, hover: -1, hoverK: 0, pointer: { x: 0, y: 0 }, away: 0, dive: 0, spots: [] };
   // the closed box first, then the earbuds one pair at a time; one lost model must not keep the box shut
   const look = { exposure: 1, toneMapping: THREE.NeutralToneMapping }; let drawable = false; stage.apply(look); const first = stage.compile(scene, cam).catch((e) => console.error(e)).then(() => (drawable = true)), ready = Promise.all(cells.map((c) => fill(c).catch((e) => console.error(c.slug, e))));

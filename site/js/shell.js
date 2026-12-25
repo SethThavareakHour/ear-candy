@@ -31,7 +31,7 @@ const useFonts = (slug) => { const f = infos.get(slug)?.fonts; if (f && !fonts.h
 const canvas = $('#stage'); let stage = null;
 try { stage = new Stage(canvas, { calm }); } catch (e) { document.documentElement.classList.add('flat'); console.error(e); for (const s of slugs) $('#tray').append(el('li', {}, el('a', { href: `#${s}` }, el('span', { textContent: infos.get(s).name }), el('small', { textContent: infos.get(s).maker })))); }
 const input = { pointer: { x: 0, y: 0 }, yaw: 0, pitch: 0, vy: 0, tap: false, down: null, audio: null };
-export const shell = { stage, slugs, infos, sections, input, home: null, veil: null, look: { paper: '#f3c9d3', ink: '#3a1420' } };
+export const shell = { stage, slugs, infos, sections, input, home: null, veil: null, look: { paper: '#f5f0e8', ink: '#2c3a36' } };
 shell.setLook = (l) => { Object.assign(shell.look, l); for (const k of ['paper', 'ink']) { document.documentElement.style.setProperty('--home-' + k, shell.look[k]); if (!cur) document.body.style.setProperty('--' + k, shell.look[k]); } };
 // say what is going on: null = all is well, otherwise a reason
 shell.waiting = (why) => { window.__opened = true; window.__status(why && { models: 'The earbuds could not be downloaded. Check your connection, then reload the page.', world: 'This world could not be downloaded. Check your connection, then reload the page.', lost: 'The 3D picture stopped, which can happen when a phone runs low on memory. Reload the page to bring it back.', no3d: 'This browser cannot show 3D, so here are the words on their own. To see the earbuds, open this page in Chrome or Safari, and check that hardware acceleration is on.', broken: 'The 3D part of this page did not start. Reload it, or try another browser.' }[why]); shell.stuck = !!why; };
