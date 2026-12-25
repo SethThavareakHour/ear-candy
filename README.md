@@ -26,6 +26,7 @@ Then open http://localhost:5173.
 |---|---|
 | `site/` | The website, exactly as it is hosted |
 | `site/worlds/` | One folder per pair: scene, text and sound |
+| `site/js/entrances/` | How a showcase opens: `v2.js` has a drop, tree rings and a fan; `v1.js` is the first porthole. Choose in `site/js/order.js`, or add `?entrance=v1` to the address |
 | `site/models/` | The finished 3D models (`.glb`) |
 | `forge/` | The code that sculpts the models. `npm install`, then for example `npm run bake -- beo-grace` |
 | `research/` | Measurements, facts and sources for each pair |

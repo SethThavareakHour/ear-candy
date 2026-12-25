@@ -1,10 +1,10 @@
 // List what the opening screen needs in index.html, so that it all downloads together and the status can count it: node tools/weigh.mjs
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, join, relative, resolve } from 'node:path'; import { gzipSync } from 'node:zlib';
-import { order, backdrop } from '../site/js/order.js';
+import { order, backdrop, entrance } from '../site/js/order.js';
 const S = resolve('site'), seen = new Set(), rel = (f) => relative(S, f).replaceAll('\\', '/'), kb = (f) => Math.max(1, Math.round(gzipSync(readFileSync(f)).length / 1024));
 const add = (f) => { f = resolve(f); if (seen.has(f)) return; seen.add(f); const src = readFileSync(f, 'utf8'); for (const m of src.matchAll(/(?:^|[\s;}])(?:import|export)\b[^'"`;()]*?from\s*['"]([^'"]+)['"]|(?:^|[\s;}])import\s*['"]([^'"]+)['"]/gm)) { const q = m[1] || m[2]; if (q === 'three') add(join(S, 'vendor/three/build/three.module.js')); else if (q.startsWith('three/addons/')) add(join(S, 'vendor/three/addons', q.slice(13))); else if (q.startsWith('.')) add(join(dirname(f), q)); } };
 writeFileSync(join(S, 'js/sizes.js'), `// Bytes of each model, unpacked, for the status text. Written by tools/weigh.mjs\nexport const sizes = ${JSON.stringify(Object.fromEntries(['', 'mid/'].flatMap((d) => order.map((s) => [d + s, readFileSync(join(S, 'models', d + s + '.glb')).length]))))};\n`);
-add(join(S, 'js/shell.js')); add(join(S, 'js/home.js')); add(join(S, `js/backdrops/${backdrop}.js`)); for (const s of order) { add(join(S, 'worlds', s, 'info.js')); add(join(S, 'worlds', s, 'dress.js')); }
+add(join(S, 'js/shell.js')); add(join(S, 'js/home.js')); add(join(S, `js/backdrops/${backdrop}.js`)); add(join(S, `js/entrances/${entrance}.js`)); for (const s of order) { add(join(S, 'worlds', s, 'info.js')); add(join(S, 'worlds', s, 'dress.js')); }
 const core = join(S, 'vendor/three/build/three.core.js'); if (existsSync(core)) seen.add(core);
 const tags = [...[...seen].map((f) => `<link rel="modulepreload" href="${rel(f)}" data-kb="${kb(f)}">`), ...order.map((s) => `<link rel="preload" as="fetch" crossorigin href="models/lite/${s}.glb" data-kb="${kb(join(S, 'models/lite', s + '.glb'))}">`)];
 const p = join(S, 'index.html'), h = readFileSync(p, 'utf8'), out = h.replace(/<!-- needed first[^]*?<!-- \/needed first -->/, () => `<!-- needed first: written by tools/weigh.mjs -->\n${tags.join('\n')}\n<!-- /needed first -->`); if (!out.includes(tags[0])) throw new Error('no place for the list in index.html'); writeFileSync(p, out);

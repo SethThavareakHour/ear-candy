@@ -1,6 +1,6 @@
 import { Stage, safeRect, panelAlpha } from '../lib/stage.js';
 import { clamp, damp, lerp, smooth, loadShare } from '../lib/kit.js';
-import { order } from './order.js';
+import { order, entrance } from './order.js';
 
 const $ = (s, r = document) => r.querySelector(s), el = (t, a = {}, ...kids) => { const n = Object.assign(document.createElement(t), a); n.append(...kids.filter((k) => k != null)); return n; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -57,22 +57,17 @@ function where() {
   }
   return { slug: null };
 }
-/** The porthole: closes to a gem at each end of a world, opens to the full window in between. */
-function aperture(i, p, over, open, born = 1) {
-  const k = Math.min(smooth(0, 0.055, p), 1 - smooth(0.955, 1, p)) * open, w = innerWidth, h = innerHeight, m = Math.min(w, h);
-  const gem = born * (1 - smooth(0.14, 0.47, over || 0)), [gx, gy, ar] = i.aperture || [0.2, 0.2, 1], ax = gx * gem, ay = gy * gem, e = k * k * (3 - 2 * k), W = lerp(m * ax, w / 2 + 2, e), H = lerp(m * ay, h / 2 + 2, e);
-  const r = lerp(Math.min(m * ax, m * ay) * ar, 0, smooth(0.55, 1, k)) + (e < 1 ? e * Math.min(W, H) * ar * (1 - smooth(0.55, 1, k)) : 0);
-  const sh = (over || 0) * h * (p < 0.5 ? 1 : -1);
-  return k >= 1 && !over ? 'none' : `inset(${h / 2 - H + sh}px ${w / 2 - W}px ${h / 2 - H - sh}px ${w / 2 - W}px round ${r}px)`;
-}
+// how a world opens and closes: see js/entrances/. Whoever asks for less motion gets the plain one.
+const way = calm ? 'v1' : (new URLSearchParams(location.search).get('entrance') || entrance).replace(/[^a-z0-9-]/g, ''), gate = stage && (await import(`./entrances/${way}.js`)).default({ canvas, stage });
 let cur = null, open = 0, born = 0, held = 0;
 function paint(slug, p, over, dt, extra = {}) {
   const s = sections.get(slug), i = s.i, portrait = innerHeight > innerWidth, al = panelAlpha(p);
-  s.panels.forEach((n, k) => { n.style.opacity = al[k]; n.style.visibility = al[k] > 0.01 ? 'visible' : 'hidden'; });
   document.body.style.setProperty('--paper', i.paper); document.body.style.setProperty('--ink', i.ink);
-  const ok = stage?.draw(slug, { p, dt, safe: safeRect(p, i.sides, portrait), pointer: input.pointer, drag: { yaw: input.yaw, pitch: input.pitch }, tap: input.tap, audio: input.audio, ...extra });
+  const early = extra.settled ? null : gate?.warm(slug, stage.worlds.get(slug)?.ok); if (early != null) stage.draw(slug, { p: early, dt: 0 });
+  const ok = stage?.draw(slug, { p, dt, safe: safeRect(p, i.sides, portrait), pointer: input.pointer, drag: { yaw: input.yaw, pitch: input.pitch }, tap: input.tap, audio: input.audio, skipRender: !extra.settled && !!gate?.covers(slug, stage.worlds.get(slug)?.ok), ...extra });
   input.tap = false; open = extra.settled ? 1 : damp(open, ok ? 1 : 0, 3.2, dt); born = extra.settled ? 1 : damp(born, ok ? 1 : 0, 5, dt);
-  canvas.style.clipPath = aperture(i, p, over, open, born); canvas.style.visibility = ok ? 'visible' : 'hidden';
+  canvas.style.visibility = ok ? 'visible' : 'hidden'; const gone = gate ? smooth(0.7, 1, gate.draw({ slug, info: i, p, over, dt, ok, open, born, ...extra })) : 1;
+  s.panels.forEach((n, k) => { const o = al[k] * gone; n.style.opacity = o; n.style.visibility = o > 0.01 ? 'visible' : 'hidden'; });
   if (ok) document.documentElement.dataset.live = slug;
   if (!stage || shell.stuck) return; const box = $('#wait'); held = ok ? 0 : held + dt;
   if (ok) { if (box.classList.contains('inside')) { box.classList.remove('inside'); window.__status(''); } }
@@ -87,8 +82,8 @@ function tick(now) {
   const { slug, p, over, home } = where();
   if (!input.down) { input.yaw += input.vy; input.vy *= Math.exp(-4 * dt); input.pitch = damp(input.pitch, 0, 1.6, dt); }
   if (slug !== cur) {
-    cur = slug; open = born = 0; for (const [k, s] of sections) s.sec.classList.toggle('here', k === slug); if (!slug) { document.body.style.setProperty('--paper', shell.look.paper); document.body.style.setProperty('--ink', shell.look.ink); } input.yaw = input.pitch = input.vy = 0; shell.onchange?.(slug);
-    if (slug) { const n = slugs.indexOf(slug); useFonts(slug); useFonts(slugs[n + 1]); stage?.keep([slug, slugs[n + 1], slugs[n - 1]].filter(Boolean).slice(0, 2)); stage?.load(slug).then(() => cur === slug && setTimeout(() => cur === slug && slugs[n + 1] && stage.load(slugs[n + 1]), 1200), () => {}); }
+    cur = slug; open = born = 0; gate?.reset(); if (slug) gate?.prepare(slug); for (const [k, s] of sections) { s.sec.classList.toggle('here', k === slug); if (k !== slug) for (const n of s.panels) { n.style.opacity = 0; n.style.visibility = 'hidden'; } } if (!slug) { document.body.style.setProperty('--paper', shell.look.paper); document.body.style.setProperty('--ink', shell.look.ink); } input.yaw = input.pitch = input.vy = 0; shell.onchange?.(slug);
+    if (slug) { const n = slugs.indexOf(slug); useFonts(slug); useFonts(slugs[n + 1]); stage?.keep([slug, slugs[n + 1], slugs[n - 1]].filter(Boolean).slice(0, 2)); stage?.load(slug).then(() => cur === slug && setTimeout(() => cur === slug && slugs[n + 1] && stage.load(slugs[n + 1]), way === 'v1' ? 1200 : 4500) /* not while the entrance plays */, () => {}); }
   }
   shell.listen?.();
   if (slug) paint(slug, p, over, dt); else if (home && shell.home) { if (held) { held = 0; $('#wait').classList.remove('inside'); if (!shell.stuck) window.__status(''); } delete document.documentElement.dataset.live; shell.home(dt, now); } else canvas.style.visibility = 'hidden';
@@ -102,7 +97,7 @@ for (const slug of slugs) { const i = infos.get(slug), a = el('a', { href: `#${s
 shell.onchange = (slug) => { for (const a of nav.children) a.toggleAttribute('aria-current', a.dataset.slug === slug); };
 
 /** Used by tools/shoot.mjs: draw one exact, repeatable frame of one world. */
-window.__show = async (slug, p, { t = 4, yaw = 0, pitch = 0, tap = false, level = 0, text = true, settle = 1 } = {}) => {
+window.__show = async (slug, p, { t = 4, yaw = 0, pitch = 0, tap = false, level = 0, text = true, settle = 1, at } = {}) => {
   shell.manual = true; useFonts(slug); if (shell.shown !== slug) { stage.keep([slug]); shell.shown = slug; }
   const s = await stage.load(slug); if (!s) throw new Error('world did not load');
   for (const x of sections.values()) x.sec.style.display = x === sections.get(slug) ? '' : 'none';
@@ -111,7 +106,7 @@ window.__show = async (slug, p, { t = 4, yaw = 0, pitch = 0, tap = false, level 
   input.yaw = yaw; input.pitch = pitch; const A = { level, low: level, high: level }, safe = safeRect(p, infos.get(slug).sides, innerHeight > innerWidth), step = 1 / 60;
   const run = (n, tp = false) => { for (let k = 0; k < n; k++) stage.draw(slug, { p, dt: step, safe, drag: { yaw, pitch }, pointer: input.pointer, audio: A, tap: tp && k === 0, skipRender: true }); };
   run(Math.max(0, Math.round((t - s.f.t) * 60))); run(Math.round(settle * 60)); if (tap) run(30, true);
-  sec.style.visibility = text ? '' : 'hidden'; input.audio = A; paint(slug, p, 0, step, { settled: true }); shell.onchange(slug);
+  sec.style.visibility = text ? '' : 'hidden'; input.audio = A; paint(slug, p, 0, step, { settled: true, at }); shell.onchange(slug);
   await document.fonts.ready; return s.f.t;
 };
 /** Mean GPU+CPU cost of one frame in ms. */
@@ -128,7 +123,7 @@ export function go(slug) {
   const s = sections.get(slug); if (!s) return;
   const top = s.sec.offsetTop, span = s.sec.offsetHeight - innerHeight; history.replaceState(null, '', `#${slug}`);
   scrollTo(0, top + 1); const to = top + span * 0.2; if (calm) return scrollTo(0, to);
-  const t0 = performance.now(), run = (n) => { if (ride !== run) return; const k = clamp((n - t0 - 350) / 2600, 0, 1); scrollTo(0, lerp(top + 1, to, 0.5 - 0.5 * Math.cos(Math.PI * k))); if (k < 1) requestAnimationFrame(run); else ride = null; };
+  let t0 = performance.now(); const time = way === 'v1' ? 2600 : 4400, run = (n) => { if (ride !== run) return; const w = stage?.worlds.get(slug); if (stage && !w?.ok && !w?.error) t0 = n; /* the ride waits for the world, so that nobody misses its entrance */ const k = clamp((n - t0 - 350) / time, 0, 1); scrollTo(0, lerp(top + 1, to, 0.5 - 0.5 * Math.cos(Math.PI * k))); if (k < 1) requestAnimationFrame(run); else ride = null; };
   ride = run; requestAnimationFrame(run);
 }
 addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (!a || e.defaultPrevented) return; const id = a.getAttribute('href').slice(1); if (sections.has(id)) { e.preventDefault(); go(id); } else if (id === 'box') { e.preventDefault(); history.replaceState(null, '', '#box'); scrollTo({ top: 0 }); } });
