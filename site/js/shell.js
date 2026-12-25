@@ -31,7 +31,11 @@ const useFonts = (slug) => { const f = infos.get(slug)?.fonts; if (f && !fonts.h
 const canvas = $('#stage'); let stage = null;
 try { stage = new Stage(canvas, { calm }); } catch (e) { document.documentElement.classList.add('flat'); console.error(e); for (const s of slugs) $('#tray').append(el('li', {}, el('a', { href: `#${s}` }, el('span', { textContent: infos.get(s).name }), el('small', { textContent: infos.get(s).maker })))); }
 const input = { pointer: { x: 0, y: 0 }, yaw: 0, pitch: 0, vy: 0, tap: false, down: null, audio: null };
-export const shell = { stage, slugs, infos, sections, input, home: null, veil: null };
+export const shell = { stage, slugs, infos, sections, input, home: null, veil: null, look: { paper: '#f3c9d3', ink: '#3a1420' } };
+shell.setLook = (l) => { Object.assign(shell.look, l); for (const k of ['paper', 'ink']) { document.documentElement.style.setProperty('--home-' + k, shell.look[k]); if (!cur) document.body.style.setProperty('--' + k, shell.look[k]); } };
+// say what is going on: null = all is well, otherwise a reason
+const wait = $('#wait'); shell.waiting = (why) => { wait.hidden = !why; if (why) wait.textContent = { models: 'The earbuds could not be downloaded. Check your connection, then reload the page.', lost: 'The 3D picture stopped, which can happen when a phone runs low on memory. Reload the page to bring it back.', no3d: 'This browser cannot show 3D, so here are the words on their own. To see the earbuds, open this page in Chrome or Safari, and check that hardware acceleration is on.', broken: 'The 3D part of this page did not start. Reload it, or try another browser.' }[why]; };
+if (!stage) shell.waiting('no3d'); canvas.addEventListener('webglcontextlost', () => shell.waiting('lost')); canvas.addEventListener('webglcontextrestored', () => shell.waiting(null));
 
 for (const { pin } of sections.values()) {
   pin.addEventListener('pointerdown', (e) => { if (e.target.closest('a,button')) return; input.down = { x: e.clientX, y: e.clientY, yaw: input.yaw, pitch: input.pitch, moved: 0 }; pin.setPointerCapture(e.pointerId); });
@@ -80,7 +84,7 @@ function tick(now) {
   const { slug, p, over, home } = where();
   if (!input.down) { input.yaw += input.vy; input.vy *= Math.exp(-4 * dt); input.pitch = damp(input.pitch, 0, 1.6, dt); }
   if (slug !== cur) {
-    cur = slug; open = born = 0; for (const [k, s] of sections) s.sec.classList.toggle('here', k === slug); if (!slug) { document.body.style.setProperty('--paper', '#f3c9d3'); document.body.style.setProperty('--ink', '#3a1420'); } input.yaw = input.pitch = input.vy = 0; shell.onchange?.(slug);
+    cur = slug; open = born = 0; for (const [k, s] of sections) s.sec.classList.toggle('here', k === slug); if (!slug) { document.body.style.setProperty('--paper', shell.look.paper); document.body.style.setProperty('--ink', shell.look.ink); } input.yaw = input.pitch = input.vy = 0; shell.onchange?.(slug);
     if (slug) { const n = slugs.indexOf(slug); useFonts(slug); useFonts(slugs[n + 1]); stage?.keep([slug, slugs[n + 1], slugs[n - 1]].filter(Boolean).slice(0, 2)); stage?.load(slug).then(() => cur === slug && setTimeout(() => cur === slug && slugs[n + 1] && stage.load(slugs[n + 1]), 1200), () => {}); }
   }
   shell.listen?.();
@@ -154,6 +158,6 @@ const mark = shell.onchange; shell.onchange = (slug) => { mark(slug); tune(slug)
 window.__shell = shell; window.__go = go; window.__ready = true;
 if (!new URLSearchParams(location.search).has('manual')) {
   requestAnimationFrame(tick);
-  if (stage) import('./home.js').then((m) => m.openBox(shell, { slugs, infos, go })).catch((e) => console.error(e));
+  if (stage) import('./home.js').then((m) => m.openBox(shell, { slugs, infos, go })).catch((e) => { console.error(e); shell.waiting('broken'); });
   if (sections.has(location.hash.slice(1))) go(location.hash.slice(1));
 }

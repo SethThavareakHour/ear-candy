@@ -1,9 +1,9 @@
 // Gather exactly what the page needs into dist/ : node tools/pack.mjs
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'; import { dirname, join, relative, resolve } from 'node:path';
-import { order } from '../site/js/order.js';
+import { order, backdrop } from '../site/js/order.js';
 const S = resolve('site'), D = resolve('dist'), files = new Set(), todo = [];
 const add = (f) => { f = resolve(f); if (files.has(f)) return; if (!existsSync(f)) throw new Error('missing ' + f); files.add(f); if (f.endsWith('.js')) todo.push(f); };
-for (const f of ['index.html', 'css/site.css', 'js/shell.js', 'js/home.js', 'vendor/three/LICENSE']) if (existsSync(join(S, f))) add(join(S, f)); else console.log('no', f);
+for (const f of ['index.html', 'css/site.css', 'js/shell.js', 'js/home.js', `js/backdrops/${backdrop}.js`, 'vendor/three/LICENSE']) if (existsSync(join(S, f))) add(join(S, f)); else console.log('no', f);
 for (const s of order) { for (const f of ['world.js', 'info.js', 'sound.js', 'dress.js', 'world.css']) add(join(S, 'worlds', s, f)); add(join(S, 'models', s + '.glb')); add(join(S, 'models/lite', s + '.glb')); }
 while (todo.length) { const f = todo.pop(), src = readFileSync(f, 'utf8'); for (const m of src.matchAll(/(?:^|[\s;])(?:import|export)\b[^'"`;]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"`$]+)['"]\s*\)/gm)) { const q = m[1] || m[2] || m[3];
   if (q === 'three') add(join(S, 'vendor/three/build/three.module.js')); else if (q.startsWith('three/addons/')) add(join(S, 'vendor/three/addons', q.slice(13))); else if (q.startsWith('.')) add(join(dirname(f), q)); else console.log('?', q, 'in', relative(S, f)); } }

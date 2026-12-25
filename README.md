@@ -1,6 +1,6 @@
-# Ear candy
+# Meli
 
-A 3D showcase of three fine pairs of wireless earbuds. A chocolate box opens, you pick a pair, and scroll through a small world made for it.
+Meli (μέλι) is Greek for honey, and one letter away from *melos*, song. A 3D showcase of three fine pairs of wireless earbuds. A chocolate box opens, you pick a pair, and scroll through a small world made for it.
 
 **See it live: https://seththavareakhour.github.io/ear-candy/**
 

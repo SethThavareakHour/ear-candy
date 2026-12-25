@@ -1,6 +1,7 @@
 // The opening: a confectioner's box. Foil cups, a pair of earbuds in each. Point to lift one out, press to step inside.
 import * as kit from '../lib/kit.js';
 import { cups } from './cups.js';
+import { backdrop } from './order.js';
 const { THREE, clamp, damp, lerp, smooth, ease, TAU } = kit;
 
 const CELL = 64, R_TOP = 27, R_BOT = 18, CUP_H = 21;
@@ -24,11 +25,9 @@ const roundRect = (w, h, r, P = THREE.Shape, cx = 0, cy = 0) => { const s = new 
 
 export async function openBox(shell, { slugs, infos, go }) {
   const { stage } = shell, words = document.querySelector('#box > p'), r = stage.renderer, calm = stage.calm, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 10, 4000);
-  scene.background = new THREE.Color().setRGB(1.114, 0.73, 0.812, THREE.LinearSRGBColorSpace); // what tone mapping turns into the paper colour
   scene.environment = kit.studio(r, { top: ['#fff4f2', 1.9], mid: '#c79aa0', low: '#4a2a2e', size: 512, cards: [{ pos: [-10, 16, 8], size: [12, 8], power: 7 }, { pos: [14, 12, -6], size: [4, 16], power: 6, color: '#fff0dc' }, { pos: [2, 14, 16], size: [16, 3], power: 4 }] });
   scene.environmentIntensity = 0.85;
   const sun = new THREE.DirectionalLight('#fff1e2', 2.6); sun.position.set(-180, 320, 140); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4; scene.add(sun, sun.target);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: '#7a2338', opacity: 0.32 })); floor.receiveShadow = true; scene.add(floor);
   const box = new THREE.Group(); scene.add(box);
 
   const n = slugs.length; let cols = 0, W = 0, D = 0; const cells = [], tray = new THREE.Group(); box.add(tray);
@@ -79,9 +78,12 @@ export async function openBox(shell, { slugs, infos, go }) {
     const p = cell.c.pose || cups._.pose; one.position.set(...p.right.at); one.rotation.set(...p.right.rot); two.position.set(...p.left.at); two.rotation.set(...p.left.rot);
     cell.pair.add(one, two); cell.one = one; cell.two = two; cell.ok = true;
   };
-  const ready = Promise.all(cells.map(fill)).then(() => r.compileAsync(scene, cam));
+  const ready = Promise.all(cells.map((c) => fill(c).catch((e) => console.error(c.slug, e)))).then(() => r.compileAsync(scene, cam)).catch((e) => console.error(e)); // one lost model must not keep the box shut
 
-  let t = 0, open = 0, diving = null, loaded = false; ready.then(() => (loaded = true), console.error);
+  // everything around the box: see backdrops/README.md
+  const name = (new URLSearchParams(location.search).get('backdrop') || backdrop).replace(/[^a-z-]/g, ''), back = await (await import(`./backdrops/${name}.js`)).default({ THREE, kit, scene, renderer: r, calm, box, lid, sun, mats: { card, gold, cocoa }, cam });
+  shell.setLook(back.look); const bf = { t: 0, dt: 0, open: 0, hover: -1, hoverK: 0, pointer: { x: 0, y: 0 }, away: 0, dive: 0, spots: [] };
+  let t = 0, open = 0, diving = null, loaded = false; ready.then(() => { loaded = true; shell.waiting?.(cells.every((c) => !c.ok) ? 'models' : null); });
   const v = new THREE.Vector3(), at = new THREE.Vector3(), pos = new THREE.Vector3();
   function dive(i) { if (diving) return; if (calm) return go(cells[i].slug); diving = { i, k: 0 }; clearTimeout(warm); stage.keep([cells[i].slug]); stage.load(cells[i].slug).catch(() => {}); document.body.style.setProperty('--paper', infos.get(cells[i].slug).paper); }
   function frame(dt) {
@@ -105,7 +107,10 @@ export async function openBox(shell, { slugs, infos, go }) {
     for (const n of title) n.style.opacity = diving ? 1 - smooth(0, 0.4, diving.k) : 1; if (open >= 1 && !diving && !warm) warm = setTimeout(() => stage.load(slugs[0]).catch(() => {}), 900);
     const k = 1 - ease.sine(away), e = diving ? 1 - smooth(0.62, 1, diving.k) : 1, R = Math.hypot(w, h) * 0.55 * Math.min(k, e);
     stage.canvas.style.visibility = 'visible'; stage.canvas.style.clipPath = R > Math.hypot(w, h) * 0.54 ? 'none' : `circle(${R}px at 50% ${h * (diving ? 0.5 : 0.5) - y * 0.4}px)`;
-    if (away < 1) { stage.apply({ exposure: 1, toneMapping: THREE.NeutralToneMapping }); r.info.reset(); r.render(scene, cam); }
+    if (away < 1) {
+      const on = cells.findIndex((c) => c.want > 0); if (on >= 0) bf.hover = on; bf.hoverK = damp(bf.hoverK, on >= 0 ? 1 : 0, 4, dt);
+      Object.assign(bf, { t, dt, open, away, dive: diving?.k ?? 0, w, h, portrait, W, D, cam }); bf.pointer.x = damp(bf.pointer.x, shell.input.pointer.x, 3, dt); bf.pointer.y = damp(bf.pointer.y, shell.input.pointer.y, 3, dt); bf.spots.length = 0; for (const c of cells) bf.spots.push(c.g.position); back.update?.(bf);
+      stage.apply({ exposure: 1, toneMapping: THREE.NeutralToneMapping }); r.info.reset(); r.render(scene, cam); }
     if (diving?.k >= 1) { const s = cells[diving.i].slug; diving = null; cells.forEach((c) => (c.want = 0)); go(s); }
   }
   shell.home = frame; shell.homeReady = ready;
