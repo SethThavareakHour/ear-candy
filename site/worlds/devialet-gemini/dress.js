@@ -72,6 +72,6 @@ float vn(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); retur
   has('gloss', (m) => { m.roughness = 0.07; });
   // silicone: light sinks in and comes back softer and a touch warmer at the thin rim
   has('tip', (m) => { hex(m, '#e6e4e2'); m.roughness = 0.42;
-    patch(m, { final: `{ float edge = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.); float lum = dot(gl_FragColor.rgb, vec3(.33)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.985, .985, 1.) * lum, .7) * (1. + .30 * edge) + .022 * vec3(.97, .98, 1.); }` }); });
+    patch(m, { final: `{ float edge = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.); float lum = dot(gl_FragColor.rgb, vec3(.33)); gl_FragColor.rgb = mix(gl_FragColor.rgb, ${foot ? 'vec3(1.03, .985, .955)' : 'vec3(.985, .985, 1.)'} * lum, ${foot ? '.5' : '.7'}) * (1. + .30 * edge) + .022 * ${foot ? 'vec3(1., .88, .84)' : 'vec3(.97, .98, 1.)'}; }` }); });
   return model;
 }

@@ -35,12 +35,18 @@ export default async function create(kit) {
   const show = { value: new THREE.Vector2(-99, 99) };
   const mirror = new THREE.ShaderMaterial({ vertexShader: stemVertex, fragmentShader: stemFragment, uniforms: { ...U, uShow: show, uEgg: { value: egg }, uEggC: { value: new V3(0.35, 0.1, -10.25) }, uTube: { value: 1 } } });
   model.part('stem').material = mirror; kit.patch((model.part('hinge').material = model.mats.panel.clone()), { color: 'float edge = smoothstep(top_ - .55, top_ - .12, vLocal.y); diffuseColor.rgb = mix(vec3(.010), vec3(.93, .91, .915), edge);'.replaceAll('top_', HINGE.toFixed(3)), rough: 'roughnessFactor = mix(.16, .10, edge); metalnessFactor = edge;' }); model.mats.shell.userData.world = 1;
+  // The sky alone lights evenly from all round, which leaves black flat. So: the dawn stands on one side, the pink sea answers from below, and things darken where they meet the water.
+  const ROOM = `vec3 wN = inverseTransformDirection(normal, viewMatrix), wV = inverseTransformDirection(normalize(vViewPosition), viewMatrix); wN.y *= uFlip; wV.y *= uFlip; float sea = smoothstep(0., 5., abs(vWorld.y)), side = dot(wN, normalize(vec3(-.52, .70, .49)));`;
+  const BLACK = `{ ${ROOM} float sky = smoothstep(-.45, .95, side); reflectedLight.indirectDiffuse *= mix(vec3(.24, .185, .20), vec3(1.40, 1.29, 1.29), sky) * mix(.5, 1., sea); reflectedLight.indirectSpecular *= mix(vec3(.50, .40, .425), vec3(1.25, 1.16, 1.16), sky);
+    float edge = pow(1. - clamp(dot(wN, wV), 0., 1.), 3.5), low = smoothstep(.1, -.9, wN.y); reflectedLight.indirectDiffuse += vec3(.030, .0175, .020) * low + vec3(.095, .068, .073) * edge * (.35 + .65 * sky) * diffuseColor.a; }`;
+  const METAL = `{ ${ROOM} vec3 R = reflect(-wV, wN); reflectedLight.indirectSpecular *= mix(vec3(.80, .675, .70), vec3(1.10, 1.06, 1.055), smoothstep(-.75, .55, R.y + .35 * side)) * mix(.62, 1., sea); }`;
   // everything else: lit by the env, and cut at the waterline when it is drawn upside down for its reflection
   for (const m of new Set(Object.values(model.parts).map((o) => o.material))) {
     if (m === mirror) continue; m.envMap = env; if (m === model.mats.shell || m === model.mats.shellLid) { m.envMapIntensity = 1.05; m.color.set('#cbc8c9'); } if (m.metalness < 0.5) m.envMapIntensity = m === model.mats.glass ? 0.7 : 2.3; // black needs more light than metal here, or the pale tone curve swallows it
     if (!m.userData.uniforms) kit.patch(m, {});
-    const was = m.onBeforeCompile, key = m.customProgramCacheKey; m.customProgramCacheKey = () => key.call(m) + '|sea';
-    m.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uFlip = U.uFlip; s.fragmentShader = 'uniform float uFlip;\n' + s.fragmentShader.replace('void main() {', 'void main() {\n if (uFlip < 0. && vWorld.y > .45) discard;'); };
+    const was = m.onBeforeCompile, key = m.customProgramCacheKey; m.customProgramCacheKey = () => key.call(m) + '|sea' + (m.metalness < 0.5);
+    const dawn = m.metalness < 0.5 ? BLACK : METAL;
+    m.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uFlip = U.uFlip; s.fragmentShader = 'uniform float uFlip;\n' + s.fragmentShader.replace('void main() {', 'void main() {\n if (uFlip < 0. && vWorld.y > .45) discard;').replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + dawn); };
   }
   for (const k in model.parts) model.parts[k].castShadow = model.parts[k].receiveShadow = false;
 

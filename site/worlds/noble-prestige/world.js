@@ -19,7 +19,7 @@ export default async function create(kit) {
 
   await pause();
   // ───────── light: the sky through the canopy, and a low last ember behind
-  const key = new THREE.DirectionalLight('#e2ecf1', 3.0); key.position.set(-70, 150, 60); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4; key.shadow.normalBias = 0.12; key.shadow.bias = -0.0004; key.shadow.autoUpdate = false;
+  const key = new THREE.DirectionalLight('#cde6eb', 3.0); key.position.set(-70, 150, 60); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4; key.shadow.normalBias = 0.12; key.shadow.bias = -0.0004; key.shadow.autoUpdate = false;
   Object.assign(key.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 80, far: 260 }); const ember = new THREE.DirectionalLight('#ffa258', 0.35); ember.position.set(120, 14, -110);
   const spark = new THREE.PointLight('#ffc48a', 0, 60, 1.6); scene.add(key, key.target, ember, spark); for (const l of [key, ember, spark]) l.layers.enable(1);
 
@@ -50,7 +50,7 @@ export default async function create(kit) {
       // the rings lie quieter where words are
       float qt = smoothstep(lgText.z, lgText.w, dot(gl_FragCoord.xy / lgRes, lgText.xy)); col = mix(col, vec3(.0085, .0115, .0185), max(lgCalm, qt * .74));
       // quiet dark under each bud
-      vec2 w = vWorld.xz; lgAO = (1. - .94 * budK.y * lgBlot(w, bud, budK.x)) * (1. - .94 * budK.w * lgBlot(w, bud2, budK.z)); col *= lgAO;
+      vec2 w = vWorld.xz; lgAO = (1. - .94 * budK.y * lgBlot(w, bud, budK.x)) * (1. - .94 * budK.w * lgBlot(w, bud2, budK.z)); lgAO *= (1. - .7 * budK.y * budK.y * lgBlot(w, bud, budK.x * .62)) * (1. - .7 * budK.w * lgBlot(w, bud2, budK.z * .62)); /* darkest where they touch */ col *= lgAO;
       // micro-grooves: seen from straight above, it could still be a record
       float mg = .5 + .5 * sin(lgK * 6.28318 * 9.) * smoothstep(.050, .020, npAA); col *= mix(1., .42 + .26 * mg, lgVinyl * .55); col += (vec3(.55, .66, .74) * sh.y + vec3(.12, .25, .62) * sh.x) * pow(max(sh.x, sh.y), 2.) * lgVinyl * .34 * (.4 + .6 * mg);
       lgE = lgLight(p, lgR, lgK, npAA) * (1. - .86 * qt) * (1. - bk); float lu = min(dot(lgE, vec3(.5)), 1.); diffuseColor.rgb = col * lgGain * (1. - .75 * lu * npBlue); lgE *= wd.r * .42 + wd.g * .75 + .05;
@@ -60,7 +60,7 @@ export default async function create(kit) {
     emissive: 'totalEmissiveRadiance += lgE * 1.65 + diffuseColor.rgb * lgSky * .62;',
     final: /* glsl */`{ vec4 q = mM * vec4(vWorld, 1.); vec2 uv = q.xy / q.w * .5 + .5; vec3 Vw = normalize(cameraPosition - vWorld); float gw = sin(lgK * 6.28318) * (1. - smoothstep(.12, .45, npAA)), bv = smoothstep(.55, .95, tNy); uv += vec2(.0004, .0016) * gw * bv + (1. - bv) * vec2(0., -.05);
       float F = .042 + .958 * pow(1. - max(Vw.y, 0.), 5.); vec3 m = (texture2D(mT, uv + vec2(.0011, .0032)).rgb + texture2D(mT, uv + vec2(-.0011, .0011)).rgb + texture2D(mT, uv + vec2(.0011, -.0011)).rgb + texture2D(mT, uv - vec2(.0011, .0032)).rgb) * .25; m *= min(1., .42 / max(max(m.r, max(m.g, m.b)), .001)); // lacquer over wood: soft shapes, never glints
-      gl_FragColor.rgb = gl_FragColor.rgb * (1. - F * .7 * mOn) + m * F * .82 * mOn * (.2 + .8 * lgAO); gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(3.)); }`,
+      gl_FragColor.rgb = gl_FragColor.rgb * (1. - F * .7 * mOn) + m * F * .82 * mOn * (.12 + .88 * lgAO); gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(3.)); }`,
   }));
   { const e = new THREE.Vector3(), flip = (x, y, z, w, s) => [x * s, -y * s, z * s, w]; // reflect the camera in the log, keep x, turn y: works with any view offset
     top.onBeforeRender = (r, sc, cam) => {
@@ -160,7 +160,7 @@ export default async function create(kit) {
       const awake = first * 40 * (1 - smooth(0.93, 1, p) * 0.7); rings.lgAwake.value.set(awake + 40 * smooth(0.66, 0.75, p), 0.085 * smooth(0.41, 0.5, p) + 0.10 * breath, breath * 0.8);
       const glow = W[0].y * Math.exp(-Math.max(W[0].x, 0) / 7) + W[1].y * Math.exp(-Math.max(W[1].x, 0) / 7) + W[2].y * Math.exp(-Math.max(W[2].x, 0) / 7); spark.position.set(1.5, 2.2, 3.5); spark.intensity = 7 * rings.lgTrail.value + 34 * glow; lit.lgOn.value = 1 - 0.7 * smooth(0.66, 0.74, p);
       const low = (g, u, o) => { t3.copy(NOZ).multiplyScalar(0.92); if (o) t3.x *= -1; t3.applyQuaternion(g.quaternion).add(g.position); u.value.set(g.position.x, g.position.z, t3.x, t3.z); }; low(right, topU.bud, 0); low(lefty, topU.bud2, 1);
-      const hang = smooth(8, 26, right.position.y); topU.budK.value.set(lerp(9.5, 24, hang), lerp(1, 0.3, hang) * (1 - smooth(30, 60, right.position.y)), 9.5, s2 ** 3);
+      const hang = smooth(8, 26, right.position.y); topU.budK.value.set(lerp(11, 24, hang), lerp(1, 0.3, hang) * (1 - smooth(30, 60, right.position.y)), 11, s2 ** 3);
 
       // growth and air
       plants.fuzzU.gT.value = plants.fernsU.gT.value = T; plants.fuzzU.gWake.value.set(0, 0, f.tap > 0 ? age * 60 : -200, alive * 0.9 * (1 - smooth(0.6, 1, age)));

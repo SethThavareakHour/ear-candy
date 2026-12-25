@@ -82,7 +82,7 @@ export function dress(model, kit, { lite = false, extra = {} } = {}) {
       diffuseColor.rgb *= mix(.035, .75, mix(wire, .5, smoothstep(.5, 1.2, w))); }`,
   }));
   // pale, warm silicone: light goes in on one side and comes out, dimmer and warmer, on the other
-  const tip = new THREE.MeshPhysicalMaterial({ color: '#a5998e', roughness: 0.52, clearcoat: 0.16, clearcoatRoughness: 0.42, specularIntensity: 0.5 });
+  const tip = new THREE.MeshPhysicalMaterial({ color: lite ? '#a5998e' : '#8d9390', roughness: 0.52, clearcoat: 0.16, clearcoatRoughness: 0.42, specularIntensity: 0.5 });
   swap('tip', kit.patch(tip, { uniforms: { npKey: out.wood ? out.wood.userData.uniforms.npKey : { value: new THREE.Vector3(-0.42, 0.8, 0.45).normalize() } }, head: 'uniform vec3 npKey;',
     emissive: 'vec3 npN = normalize(vNormal) * (gl_FrontFacing ? 1. : -1.); float npF = pow(1. - abs(dot(npN, normalize(vViewPosition))), 2.); float npT = .5 - .5 * dot(npN, normalize((viewMatrix * vec4(npKey, 0.)).xyz)); totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .93, .85) * (.05 + .14 * npF + .13 * npT);' }));
   const g = M.gold; if (g) { g.color.set('#f0cd7a'); g.roughness = 0.3; g.envMapIntensity = 1.3; }

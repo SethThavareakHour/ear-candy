@@ -67,15 +67,15 @@ export function forest(kit, words) {
 
 /** What the lacquer sees: a gap in the canopy, bright slots between trunks, one ember low down. All edges are mist-soft. */
 export const forestLight = (kit) => kit.studio(kit.renderer, {
-  top: ['#24343e', 1], mid: ['#3a4f58', 1], low: ['#0b0f12', 1], size: 512,
+  top: ['#213d47', 1], mid: ['#2f606b', 1.05], low: ['#0d2748', 1], size: 512,
   cards: [
-    { pos: [-4, 18, 5], size: [15, 6.5], color: '#dbe6ec', power: 1.5, soft: 1, round: 1 },
-    { pos: [-15, 12, -2.5], size: [15, 15], color: '#e3edf2', power: 1.8, soft: 0.6, round: 0.8 },
-    { pos: [10, 14, -9], size: [9, 4], color: '#c6d8e0', power: 3.0, soft: 0.8, round: 0.9 },
-    { pos: [-18, 8, 6], size: [3.4, 20], color: '#c9dbe2', power: 1.3, soft: 1, round: 1 },
-    { pos: [20, 6, 0], size: [3.0, 17], color: '#93b2bd', power: 1.6, soft: 0.8, round: 0.9 },
-    { pos: [-10, 6, -18], size: [6, 15], color: '#9fbac4', power: 1.3, soft: 0.8, round: 0.9 },
-    { pos: [9, 6, -18], size: [8, 14], color: '#a9c2ca', power: 1.4, soft: 0.8, round: 0.9 },
+    { pos: [-4, 18, 5], size: [15, 6.5], color: '#cbe5ea', power: 1.6, soft: 1, round: 1 },
+    { pos: [-15, 12, -2.5], size: [15, 15], color: '#cfeaee', power: 1.95, soft: 0.6, round: 0.8 },
+    { pos: [10, 14, -9], size: [9, 4], color: '#b4dbe2', power: 3.2, soft: 0.8, round: 0.9 },
+    { pos: [-18, 8, 6], size: [3.4, 20], color: '#a9d6dd', power: 1.4, soft: 1, round: 1 },
+    { pos: [20, 6, 0], size: [3.0, 17], color: '#7db9c4', power: 1.8, soft: 0.8, round: 0.9 },
+    { pos: [-10, 6, -18], size: [6, 15], color: '#86bfc9', power: 1.5, soft: 0.8, round: 0.9 },
+    { pos: [9, 6, -18], size: [8, 14], color: '#8fc6cf', power: 1.6, soft: 0.8, round: 0.9 },
     { pos: [14, 1.2, -14], size: [9, 1.7], color: '#ff9445', power: 1.5, soft: 0.7, round: 1 },
   ],
 });

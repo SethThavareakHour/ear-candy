@@ -14,9 +14,9 @@ function fold(THREE, group, casts, layer) {
 export default async function create(kit) {
   const { THREE, renderer, track, smooth, damp, lerp, clamp, ease, seeded } = kit, PI = Math.PI, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 2, 2400);
   const bulbs = Array.from({ length: 9 }, (_, i) => ({ pos: [(i - 4) * 3.1, -5.2, 15 - Math.abs(i - 4) * 0.5], size: [1.1, 1.1], color: '#ffd9a8', power: 9, soft: 0.6, round: 1 }));
-  scene.environment = kit.studio(renderer, { top: '#292829', mid: '#1d1a1a', low: '#1c0709', size: 512, cards: [
-    { pos: [-11, 11, 12], size: [11, 13], color: '#fbfcff', power: 9.5, soft: 0.5 }, { pos: [15, 5, 7], size: [2.6, 19], color: '#f9fbff', power: 7, soft: 0.5 }, { pos: [2, 19, 4], size: [20, 7], color: '#fbfcff', power: 3.2, soft: 0.7 },
-    { pos: [-15, -3, -9], size: [7, 13], color: '#fff1e0', power: 1.5, soft: 0.9 }, { pos: [15, -3, -9], size: [7, 13], color: '#fff1e0', power: 1.5, soft: 0.9 }, { pos: [-5, -4, -17], size: [2.4, 9], color: '#a81a24', power: 0.8, soft: 0.8 }, { pos: [5, -4, -17], size: [2.4, 9], color: '#a81a24', power: 0.8, soft: 0.8 }, { pos: [0, -13, 8], size: [30, 13], color: '#d6d0c8', power: 0.85, soft: 0.9 }, { pos: [0, 11, -17], size: [34, 11], color: '#fffaf4', power: 2.0, soft: 0.8 }, { pos: [1, -7, 22], size: [38, 25], color: '#fffefc', power: 1.25, soft: 1 }, ...bulbs] });
+  scene.environment = kit.studio(renderer, { top: '#2e1c18', mid: ['#7a1018', 0.3], low: ['#6b3a20', 0.36], size: 512, cards: [
+    { pos: [-11, 11, 12], size: [11, 13], color: '#fffaf3', power: 9.2, soft: 0.5 }, { pos: [15, 5, 7], size: [2.6, 19], color: '#ffeedd', power: 5.6, soft: 0.5 }, { pos: [2, 19, 4], size: [20, 7], color: '#fff6ec', power: 3.0, soft: 0.7 },
+    { pos: [-15, -1, -9], size: [6, 17], color: '#d8202c', power: 1.5, soft: 0.9 }, { pos: [15, -1, -9], size: [6, 17], color: '#d8202c', power: 1.5, soft: 0.9 }, { pos: [-5, -4, -17], size: [2.4, 9], color: '#a81a24', power: 0.8, soft: 0.8 }, { pos: [5, -4, -17], size: [2.4, 9], color: '#a81a24', power: 0.8, soft: 0.8 }, { pos: [0, -13, 8], size: [30, 13], color: '#cf9a74', power: 0.7, soft: 0.9 }, { pos: [0, 11, -17], size: [34, 11], color: '#ffd9b0', power: 1.4, soft: 0.8 }, { pos: [1, -7, 22], size: [38, 25], color: '#fff3e6', power: 1.08, soft: 1 }, ...bulbs] });
 
   // ── the cast
   const foot = { value: new THREE.Vector4(0, -1, 0.4, 0) }, [model, small] = await Promise.all([kit.loadModel('devialet-gemini'), kit.loadModel('devialet-gemini', { lite: true })]); dress(model, kit, { foot }); model.mats.gold.envMapIntensity = 2.1; model.mats.band.envMapIntensity = 1.75; model.mats.bead.envMapIntensity = 1.5;
@@ -36,10 +36,10 @@ export default async function create(kit) {
   const tGrain = grain(kit), cur = curtain(kit, tGrain); cur.mesh.position.z = 22; scene.add(cur.mesh);
   const hal = hall(kit), flo = floor(kit, tGrain, hal.u.uGlow); scene.add(flo.mesh, flo.lift, flo.pit); { const l = flo.mesh.getReflectionCamera(camera).layers; l.set(0); l.enable(2); } scene.add(hal.mesh); const ros = roses(kit); scene.add(ros.mesh);
 
-  // ── light. The rig follows the camera, so the white always reads as white
+  // ── light. The lamps follow the camera; velvet and boards colour whatever they do not reach
   const rig = new THREE.Group(); scene.add(rig);
   const lamp = (c, i, p) => { const l = new THREE.DirectionalLight(c, i); l.position.set(...p); rig.add(l, l.target); return l; };
-  const key = lamp('#fdfaf9', 2.9, [-46, 70, 78]), rimL = lamp('#ff1c30', 1, [-26, 24, -94]), rimR = lamp('#ff2036', 1, [27, 34, -90]); const RIM = new THREE.Color('#ff2036'), FOOT = new THREE.Color('#ffecd8'), rimAt = rimR.position.clone(); // while the rims rest in the close look, the right one goes down to the footlights
+  const key = lamp('#fff7ee', 2.9, [-46, 70, 78]), rimL = lamp('#ff1c30', 1, [-26, 24, -94]), rimR = lamp('#ff2036', 1, [27, 34, -90]); const RIM = new THREE.Color('#ff2036'), FOOT = new THREE.Color('#ffecd8'), rimAt = rimR.position.clone(); // while the rims rest in the close look, the right one goes down to the footlights
   key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 220 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.05; key.shadow.radius = 3;
 
   // ── follow spot: a real cone from the upper gallery, with the dust that only it can show
@@ -109,8 +109,8 @@ export default async function create(kit) {
       key.position.set(lerp(-46, -40, home), lerp(70, 112, home), lerp(78, 34, home)); key.intensity = lerp(lerp(1.6, 1.1, fo), 1.75, home) * swell; // at home it rakes down the terraces
       v3.set(Math.sin(sw) * 0.95, -0.72 * Math.cos(sw) - 0.12, 0.56).normalize(); footAt.copy(v3).multiplyScalar(80);
       v3.lerp(fwd.copy(key.position).normalize(), 1 - fo).normalize().applyAxisAngle(fwd.set(0, 1, 0), a); foot.value.set(v3.x, v3.y, v3.z, lerp(lerp(1.05, 0.7, home), 1, fo) * (1 + 0.2 * lv)); // the gold always knows where its light is
-      const boxy = smooth(0.625, 0.7, p), rest = 1 - smooth(0.32, 0.38, p); rimL.intensity = 1.5 * rest;
-      if (fo > 0) { rimR.color.copy(FOOT); rimR.intensity = 0.82 * fo; rimR.position.copy(footAt); } else { rimR.color.copy(RIM); rimR.intensity = 0.35 * rest; rimR.position.copy(rimAt); } scene.environmentIntensity = lerp(lerp(0.98, 0.84, fo), 0.98, home) * (1 + 0.06 * lv);
+      const boxy = smooth(0.625, 0.7, p), rest = 1 - smooth(0.32, 0.38, p); rimL.intensity = lerp(0.8, 1.5, rest);
+      if (fo > 0) { rimR.color.copy(FOOT); rimR.intensity = 0.82 * fo; rimR.position.copy(footAt); } else { rimR.color.copy(RIM); rimR.intensity = lerp(0.6, 0.35, rest); rimR.position.copy(rimAt); } scene.environmentIntensity = lerp(lerp(0.98, 0.84, fo), 0.98, home) * (1 + 0.06 * lv);
       const on = smooth(8, 20, o); beamU.uP.value = on * lerp(1, 0.42, near) * lerp(1, 0.8, home) * swell; beamU.uT.value = f.calm ? 0 : t; beamU.uR.value = lerp(17, 44, home) + 2.5 * flash; const mid = lerp(0, 1, near); beamU.uTo.value.set(lerp((A.position.x + (p > 0.36 && p < 0.7 ? B.position.x : A.position.x)) / 2, 0, home) * (1 - mid) + A.position.x * mid, 0, lerp(A.position.z, 0, home)); dustU.uD.value = (1 - 0.5 * home) * (1 + 0.9 * lv); { const s = f.safe || { x: 0, y: 0, w: 1, h: 1 }; dustU.uFree.value.set(s.x * 2 - 1, (s.x + s.w) * 2 - 1, 1 - (s.y + s.h) * 2, 1 - s.y * 2); }
       const F = flo.u; F.uPool.value.set(beamU.uTo.value.x, beamU.uTo.value.z, beamU.uR.value, on * 1.0 * swell); F.uBlobA.value.set(A.position.x + 2, A.position.z - 2, 9, 0.75 * (1 - smooth(14, 40, A.position.y)) * (1 - home)); F.uBlobB.value.set(B.position.x + 2, B.position.z - 2, 9, B.visible ? 0.75 * (1 - smooth(14, 40, B.position.y)) * (1 - home) : 0); F.uCase.value = p > 0.631 ? smooth(-24, 0, rise(p)) : 0; F.uMirror.value = f.portrait ? 0.62 : 0.95; F.uFade.value = f.portrait ? 26 : 46; F.uCap.value = lerp(3, 0.5, boxy);
       { const small = p > 0.655; if (small !== st.small) { st.small = small; for (const g of [A, B]) g.traverse((o) => { if (o.name === 'close') o.visible = !small; if (o.name === 'far') o.visible = small; }); } }
