@@ -43,7 +43,7 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
         const t = i / n, along = lerp(k0, k1, t), s = lerp(soft[0], soft[1], along); h += (2 * bow) / n + (R() - 0.5) * 0.09; const dx = Math.cos(h), dz = Math.sin(h);
         put(x + dx * step / 2, z + dz * step / 2, h - Math.PI / 2, -1, step * 0.52, lerp(2.3, 0.8, along) * size * (twig ? 0.6 : 1), s * 0.8, along, root, OLIVE, k);
         for (const side of [-1, 1]) {
-          if (petals && i % 3 === (side > 0 ? 1 : 2)) { const cx = x + (dz * -side) * 17 * size, cz = z + dx * side * 17 * size, a0 = R() * TAU, ph = R(); put((x + cx) / 2, (z + cz) / 2, h, -1, 8.5 * size, 0.8 * size, s * 0.8, along, root, OLIVE, k); for (let j = 0; j < 3; j++) { const a = a0 + (j * TAU) / 3 + R() * 0.3, d = 10.5 * size; put(cx + Math.cos(a) * d, cz + Math.sin(a) * d, a - Math.PI / 2, ph + j * 0.07, 14.5 * size, 9.6 * size, s, along, root, PETAL, k * 0.92); } }
+          if (petals && i % 3 === (side > 0 ? 1 : 2)) { const cx = x + (dz * -side) * 17 * size, cz = z + dx * side * 17 * size, a0 = R() * TAU, ph = R(); put(x - dz * side * 4 * size, z + dx * side * 4 * size, h, -1, 4 * size, 0.6 * size, s * 0.8, along, root, OLIVE, k); for (let j = 0; j < 3; j++) { const a = a0 + (j * TAU) / 3 + R() * 0.3, d = 10.5 * size; put(cx + Math.cos(a) * d, cz + Math.sin(a) * d, a - Math.PI / 2, ph + j * 0.07, 14.5 * size, 9.6 * size, s, along, root, PETAL, k * 0.92); } }
           else if (R() < (petals ? 0.55 : 0.93)) { const a = h + side * (0.5 + R() * 0.45), l = (petals ? 13 : 19 + R() * 9) * size * lerp(1, 0.72, t * t); put(x + dx * 3 + Math.cos(a) * l, z + dz * 3 + Math.sin(a) * l, a - Math.PI / 2, R(), l, (petals ? 6.5 : 4.3 + R() * 1.3) * size, s, along, root, OLIVE, k); }
           if (!petals && R() < 0.1) put(x - dz * side * 7.2 * size, z + dx * side * 7.2 * size, h + (side > 0 ? 0 : Math.PI), R(), 7.2 * size, 5.6 * size, s, along, root, OLIVE, k);
         }
@@ -89,7 +89,7 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
       c += vec3(.06, .015, -.01) * leaf.g * max(1. - leaf.g, 0.) * (1. - paint) * step(.5, light.r + .5); c += vec3(.0, .012, .01) * exp(-max(-vA, 0.) / 9.) * low * (1. - paint);
       gl_FragColor = vec4(shown(c), 1.);`); };
   const ground = new THREE.Mesh(step, plaster); ground.receiveShadow = true; ground.frustumCulled = false; scene.add(ground);
-  const throw_ = blanket({ THREE, kit, own, LEAF, SHOWN, H, draw, flat }); scene.add(throw_.mesh);
+  const throw_ = blanket({ THREE, kit, own, LEAF, SHOWN, H, renderer, sun }); scene.add(throw_.mesh);
 
   // the same leaf light falls on the box and its foil
   const dapple = (m) => { if (m.userData.dappled) return; m.userData.dappled = true; if (!m.userData.uniforms) kit.patch(m, {}); const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'leaf';
@@ -142,7 +142,7 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
     if (f.hover >= 0) spot.lerp(A.copy(f.spots[f.hover]), 1 - Math.exp(-4 * f.dt)), tint.lerp(tints[f.hover % 3], 1 - Math.exp(-4 * f.dt)); U.uSpot.value.set(spot.x - U.uSlant.value.x * 24, spot.z - U.uSlant.value.y * 24, f.hoverK);
     U.uTint.value.copy(white).lerp(tint, f.hoverK * 0.5); sun.color.set(sunny).multiply(U.uTint.value);
     lying.forEach((b, i) => { const e = f.quiet && (b.z < -f.D / 2 - 10 || (f.W < f.D && b.z > f.D / 2)) ? 0 : ease.out(clamp(f.open * 1.2 - b.n * 0.035, 0, 1)), /* quiet: words stand here at the end */ k = 1 - e, up = Math.max(b.z < ground.position.z ? H : 0, (b.up ??= throw_.height(b.x, b.z) + 1.4)), n = calm ? 0 : Math.sin(wind * 1.6 + b.n * 2.1) * gust * 0.05; // the breeze that takes the lid brings them in
-      A.set(b.x - k * 110, up + b.lift + Math.sin(k * Math.PI) * 26 + b.s * 0.02, b.z + k * 34); Q.setFromEuler(E.set(b.tip * 0.6 + n + k * 2.2, b.r + k * 5 + n, b.tip + k * 3, 'YXZ')); kin.setMatrixAt(i, M.compose(A, Q, Z.set(b.leaf ? b.s * 0.42 : b.s, b.s, b.s).multiplyScalar(f.quiet ? smooth(0, 0.4, e) : 1))); }); kin.instanceMatrix.needsUpdate = true;
+      A.set(b.x - k * 110, up + b.lift + Math.sin(k * Math.PI) * 48 + b.s * 0.02, b.z + k * 34); Q.setFromEuler(E.set(b.tip * 0.6 + n + k * 2.2, b.r + k * 5 + n, b.tip + k * 3, 'YXZ')); kin.setMatrixAt(i, M.compose(A, Q, Z.set(b.leaf ? b.s * 0.42 : b.s, b.s, b.s).multiplyScalar(f.quiet ? smooth(0, 0.4, e) : 1))); }); kin.instanceMatrix.needsUpdate = true;
     draw(leafScene, flat, leafMap);
   } };
 };

@@ -1,7 +1,7 @@
 // Entrance v2: every world opens in its own way. It is painted straight over the 3D picture, in the same canvas, and only while something opens or closes.
 //   drop  a drop of liquid metal falls and splashes the page open
 //   rings a spark runs round, and the wood grows ring by ring behind it
-//   fan   a silk opera fan unfolds over everything, then parts in the middle
+//   fan   a small silk opera fan sways in the dark, spreads until it covers everything, then parts in the middle
 // k runs 0 (closed) to 1 (open) and may stop or turn round anywhere: it follows the scroll.
 import { clamp, damp, smooth } from '../../lib/kit.js';
 import v1 from './v1.js';
@@ -15,7 +15,7 @@ float ss(float a, float b, float x){ return smoothstep(a, b, x); }
 vec2 hf, P; float px; // half the window with its short side as 1, this point, one pixel
 void place(){ float m = min(uRes.x, uRes.y); hf = uRes / m; P = (gl_FragCoord.xy * 2. - uRes) / m; px = 2. / m; }
 // veil: colour and how much of it hides the world; shade: shadow it throws on the world
-void put(vec3 veil, float cover, float shade){ gl_FragColor = vec4(mix(uPaper, veil, uD) * cover, cover + (1. - cover) * shade); }
+void put(vec3 veil, float cover, float shade){ float fine_ = (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.; /* no steps in dark, slow gradients */ gl_FragColor = vec4((mix(uPaper, veil, uD) + fine_) * cover, cover + (1. - cover) * shade); }
 `;
 
 const DROP = HEAD + /* glsl */`
@@ -75,26 +75,34 @@ void main(){ place(); vec2 q = P - uC; far = (length(hf + abs(uC)) + .1) * 1.09;
 
 const FAN = HEAD + /* glsl */`
 const vec3 GOLD = vec3(.86, .66, .33);
-void main(){ place(); float A = ss(0., 1., clamp(uK / .52, 0., 1.)), B = clamp((uK - .54) / .46, 0., 1.); B = B * B * (3. - 2. * B);
-  vec2 pv = vec2(0., -hf.y - .16), q = P - pv; float l = length(q), sway = .02 * sin(uT * .9) * (1. - A), a = atan(q.x, q.y) - sway, full = 1.68, reach = length(vec2(hf.x, 2. * hf.y + .16)) + .12;
-  float th = mix(.030, full, A), Rf = mix(min(hf.y * 1.02, 1.25), reach, ss(.30, 1., A)), in_ = full * 1.02 * B, n = 11., span = max(th - in_, .0001), v = (abs(a) - in_) / span, uu = v * n, id = floor(uu), f = fract(uu), side = a < 0. ? -1. : 1.;
-  float aw = px / max(l, .05) / span * n; // one pixel, in pleats
-  float tri = abs(f - .5) * 2., edgeR = Rf * (1. - .018 * (1. - tri) * (1. - tri)) , inside = ss(aw, -aw, uu - n) * ss(-aw, aw, uu) * ss(px, -px, l - edgeR);
-  // pleats: one face to the light, one away, sharper as the fan folds together
-  float tight = clamp(1.68 / max(span, .16) * .16, 0., 1.), face = f < .5 ? 1. : 0., lit = mix(.62, 1.12, side > 0. ? 1. - face : face); lit = mix(lit, lit * (.55 + .6 * tri), .35 + .4 * tight);
-  float sheen = pow(max(0., 1. - abs(l / Rf - .62 - .06 * sin(uT * .6 + a * 2.)) * 2.4), 2.);
-  vec3 silk = mix(vec3(.30, .012, .045), vec3(.60, .030, .080), ss(.15, .95, l / Rf)) * lit + vec3(.24, .035, .05) * sheen * lit;
+float seg(vec2 p, vec2 a, vec2 b){ vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
+void main(){ place(); float A = ss(0., 1., clamp(uK / .52, 0., 1.)), B = clamp((uK - .54) / .46, 0., 1.), rest = 1. - A; B = B * B * (3. - 2. * B);
+  vec2 pv = mix(vec2(0., -.44), vec2(0., -hf.y - .16), A), q = P - pv; float l = length(q), sway = (.045 * sin(uT * .8) + .02 * sin(uT * 1.7)) * rest, a = atan(q.x, q.y) - sway, full = 1.68, reach = length(vec2(hf.x, 2. * hf.y + .16)) + .12;
+  a = a > 3.1416 ? a - TAU : a < -3.1416 ? a + TAU : a; float th = mix(1.06 + .035 * sin(uT * 1.1), full, ss(0., .85, A)) * mix(mix(.6, 1., ss(0., 1., uD)), 1., A), Rf = mix(.84, reach, ss(.0, 1., A)), in_ = full * 1.02 * B, n = 11., span = max(th - in_, .0001), v = (abs(a) - in_) / span, uu = v * n, id = floor(uu), f = fract(uu), side = a < 0. ? -1. : 1., size = mix(.56, 1., A);
+  float aw = px / max(l, .05) / span * n, cw = span / n * l; // one pixel, in pleats; how wide a pleat is here
+  float tri = abs(f - .5) * 2., edgeR = Rf * (1. - .018 * (1. - tri) * (1. - tri)), wedge = ss(aw, -aw, uu - n) * ss(-aw, aw, uu), leaf0 = Rf * .40, inside = wedge * ss(px, -px, l - edgeR);
+  // pleats: one face to the light, one away
+  float tight = clamp(.27 / max(span, .16), 0., 1.), face = f < .5 ? 1. : 0., lit = mix(.62, 1.12, side > 0. ? 1. - face : face); lit = mix(lit, lit * (.55 + .6 * tri), .35 + .4 * tight);
+  float sheen = pow(max(0., 1. - abs(l / Rf - .68 - .06 * sin(uT * .6 + a * 2.)) * 2.4), 2.);
+  vec3 silk = mix(vec3(.30, .012, .045), vec3(.60, .030, .080), ss(.15, .95, l / Rf)) * lit + vec3(.24, .035, .05) * sheen * lit; silk *= 1. + .28 * rest;
   // gold: trim near the edge, a running scroll below it, ribs on the folds
-  float e = Rf - l, s1 = ss(.004 + px, .004, abs(e - .030)) + ss(.010 + px, .010, abs(e - .062)) + ss(.0035 + px, .0035, abs(e - .092)); vec2 cell = vec2((f - .5) * span / n * l, e - .165); float cw = span / n * l; float curl = abs(length(cell - vec2(0., .0)) - .038), petal = abs(length(vec2(abs(cell.x) - cw * .25, cell.y + .018)) - .022); float orn = (ss(.0035 + px, .0025, curl) + ss(.003 + px, .002, petal) + ss(.010 + px, .009, length(cell))) * ss(.06, .11, cw);
-  float swag = ss(.0035 + px, .0025, abs(e - .26 - .05 * cos((f - .5) * TAU * .5))) * ss(.05, .10, cw), trim = clamp(s1 + orn + swag, 0., 1.);
-  float rw = mix(.0075, .0045, l / Rf) , rib = ss(rw + px, rw, min(f, 1. - f) * cw), stick = 1. - ss(.30, .31, l / Rf); float bar = ss(rw * 3.2 + px, rw * 3.2, min(f, 1. - f) * cw); rib = max(rib, bar * stick);
+  float e = (Rf - l) / size, pe = px / size, ce = cw / size, s1 = ss(.004 + pe, .004, abs(e - .030)) + ss(.010 + pe, .010, abs(e - .062)) + ss(.0035 + pe, .0035, abs(e - .092)); vec2 cell = vec2((f - .5) * ce, e - .165); float curl = abs(length(cell) - .038), petal = abs(length(vec2(abs(cell.x) - ce * .25, cell.y + .018)) - .022); float orn = (ss(.0035 + pe, .0025, curl) + ss(.003 + pe, .002, petal) + ss(.010 + pe, .009, length(cell))) * ss(.06, .11, ce);
+  float swag = ss(.0035 + pe, .0025, abs(e - .26 - .05 * cos((f - .5) * TAU * .5))) * ss(.05, .10, ce), hem = ss(.006 + px, .006, abs(l - leaf0 - .004)), trim = clamp(s1 + orn + swag, 0., 1.) * ss(leaf0, leaf0 + px, l);
+  float bars = 1. - ss(leaf0 - px, leaf0 + px, l), rw = mix(.0075, .0045, l / Rf) * mix(.42, 1., A), rib = ss(rw + px, rw, min(f, 1. - f) * cw), bw = min(mix(.0085, .022, A), cw * .36) * (1. + .22 * sin(l / Rf * 58.)), bar = ss(bw + px, bw, min(f, 1. - f) * cw); // carved sticks under the silk
+  float gw = mix(.013, .022, A), guard = ss(gw + px, gw, (th - abs(a)) * l) * wedge * step(B, .001); rib = max(mix(rib, bar, bars), guard);
   float shine = .62 + .55 * pow(.5 + .5 * sin(l * 5. - uT * .8 + id * .7 + a * 6.), 3.); vec3 gold = GOLD * shine * mix(.75, 1.1, face) + vec3(.35, .25, .10) * pow(max(sin(l * 3. + a * 9. - uT * .5), 0.), 18.);
-  vec3 c = mix(silk * mix(1., .55, stick), gold, clamp(max(trim, rib), 0., 1.));
-  float shutFan = 1. - ss(.0, .16, A); c = mix(c, gold * (.8 + .5 * (1. - abs(a / th))), shutFan * .92);
-  float o = (abs(a) - in_) * l; c *= .72 + .28 * ss(0., .05, B > 0. ? o : 1.);
-  // paper behind it, with the fan's shadow
-  float out_ = max((abs(a) - th) * l, l - Rf); vec3 bg = uPaper * (1. - .55 * exp(-max(out_, 0.) * 9.) * ss(0., .02, th)) + vec3(.10, .015, .02) * exp(-length(P - vec2(0., .1)) * 1.4) * uD;
-  vec3 col = mix(bg, c, inside); float hole = B > 0. ? ss(aw, -aw, uu) : 0., shade = .75 * exp(-max(in_ - abs(a), 0.) * l * 4.5) * (1. - ss(.85, 1., B));
+  vec3 c = mix(silk * mix(1., .55, bars), gold, clamp(max(max(trim, rib), hem), 0., 1.));
+  float o = (abs(a) - in_) * l; c *= .72 + .28 * ss(0., .05, B > 0. ? o : 1.); c *= 1. - .35 * bars * ss(.10, .0, leaf0 - l);
+  // the dark behind it: a glow, and the fan's own shadow, a little lower
+  vec2 qs = q + vec2(-.012, .045); float ls = length(qs), as = abs(atan(qs.x, qs.y)), out_ = max((as - th) * ls, max(ls - Rf, 0.)); vec3 bg = uPaper * (1. - .42 * exp(-max(out_, 0.) * 11.) * ss(.02, .30, ls)) + vec3(.10, .015, .02) * exp(-length(P - vec2(0., .1)) * 1.4) * uD;
+  inside *= mix(1., mix(max(bar, guard), 1., ss(.25, .8, A)), bars); // between the sticks one looks through
+  vec3 col = mix(bg, c, inside);
+  if (rest > .02) { // the pin that holds it, and a silk tassel on a cord
+    float t1 = sway * 2.2 + .10 * sin(uT * 1.25), t2 = t1 + .10 * sin(uT * 1.25 - .9); vec2 d1 = vec2(sin(t1), -cos(t1)), d2 = vec2(sin(t2), -cos(t2)), k0 = d1 * .115, r = q - k0; float y = dot(r, d2), x = dot(r, vec2(-d2.y, d2.x));
+    float cord = ss(.0035 + px, .0035, seg(q, vec2(0.), k0)), w = .011 + .017 * ss(.0, .13, y), hair = .5 + .5 * sin(x / w * 13. + 2. * sin(y * 30.)), tas = ss(px, -px, abs(x) - w) * ss(-px, px, y) * ss(px, -px, y - .135 - .006 * hair), knot = ss(px, -px, length(r - d2 * .006) - .017), band = ss(px, -px, abs(y - .034) - .005) * ss(px, -px, abs(x) - .017);
+    vec3 thread = GOLD * (.50 + .62 * hair) * (1. - .45 * abs(x) / w); col = mix(col, GOLD * .8, cord); col = mix(col, thread, tas); col = mix(col, GOLD * 1.12, max(knot * (.65 + .35 * ss(.017, .0, length(r - d2 * .006 - vec2(-.005, .006)))), band));
+    float pin = length(q); col = mix(col, GOLD * (1.25 - 14. * abs(pin - .020)), ss(px, -px, pin - .031)); col = mix(col, vec3(.62, .03, .09) + vec3(.55, .30, .32) * ss(.011, .0, length(q - vec2(-.006, .007))), ss(px, -px, pin - .016)); }
+  float hole = B > 0. ? ss(aw, -aw, uu) : 0., shade = .75 * exp(-max(in_ - abs(a), 0.) * l * 4.5) * (1. - ss(.85, 1., B));
   put(col, 1. - hole, shade); }`;
 
 // up to here the world is wholly covered and need not be drawn

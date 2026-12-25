@@ -46,6 +46,7 @@ body { transition: background-color .7s; }
 #tray span { font: 400 clamp(19px, 1.9vw, 30px)/1.1 var(--display); font-variant-ligatures: none; color: var(--home-ink); } #tray small { font: 400 clamp(14px, 1.1vw, 17px)/1.4 var(--body); color: var(--home-ink); }
 @media (max-aspect-ratio: 1/1) { #box { display: block; padding-top: 74px; } #box h1 { font-size: min(36vw, 19svh); margin-bottom: .1em; } #box > p { margin-top: 14px; font-size: 17px; } }
 @media (max-height: 720px) and (min-aspect-ratio: 1/1) { #tray span { font-size: clamp(14px, 1.35vw, 19px); white-space: nowrap; } }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) { #tray span { font-size: 13px; line-height: 1.1; white-space: normal; } #tray small { display: none; } }
 /* a quiet line that says the earbud can be touched */
 .panel .hint { font-size: 16px; font-weight: 500; transition: opacity 1s; } .touched .hint { opacity: 0; }
 /* the end: the same case in evening light, with what there is to know above each pair */
