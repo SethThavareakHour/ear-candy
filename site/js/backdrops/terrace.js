@@ -18,18 +18,19 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
   for (const k of ['aAt', 'aSize', 'aRoot', 'aTint']) quad.setAttribute(k, (at[k] = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4)));
   const leaves = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     // aAt: x z angle phase, aSize: half length, half width, softness, how far along the branch; aRoot: where the branch is held, swing; aTint: colour let through, strength
-    vertexShader: `attribute vec4 aAt, aSize, aRoot, aTint; varying vec2 q; varying vec3 vS; varying vec4 vT; uniform vec4 uRect; uniform float uWind, uGust, uLean; uniform vec3 uSpot;
+    vertexShader: `attribute vec4 aAt, aSize, aRoot, aTint; varying vec2 q; varying vec3 vS; varying vec4 vT; varying float vLeaf; uniform vec4 uRect; uniform float uWind, uGust, uLean; uniform vec3 uSpot;
       vec2 rot(vec2 v, float a){ float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
       void main(){
         float ph = aRoot.w, k = aSize.w, bend = aRoot.z * k * (uGust * (sin(uWind + ph) + .45 * sin(uWind * 2.3 + ph * 2. + k * 2.)) + uLean);
-        vec2 c = aRoot.xy + rot(aAt.xy - aRoot.xy, bend); float leaf = step(0., aAt.w), fl = leaf * uGust * sin(uWind * 2.9 + aAt.w * 6.28);
+        float leaf = step(0., aAt.w); vLeaf = leaf; vec2 c = aRoot.xy + rot(aAt.xy - vec2(-sin(aAt.z), cos(aAt.z)) * aSize.x * leaf - aRoot.xy, bend); /* a leaf is held where it meets the branch */ float fl = leaf * uGust * sin(uWind * 2.9 + aAt.w * 6.28);
         vec2 away = c - uSpot.xy; c += normalize(away + .01) * 30. * uSpot.z * exp(-dot(away, away) / 2600.); // branches draw aside from the cup being pointed at
         vS = vec3(aSize.y, aSize.x * (1. - leaf * .22 * (.5 + .5 * sin(uWind * 1.7 + aAt.w * 9.))), aSize.z); vS.x *= 1. - leaf * .3 * (.5 + .5 * sin(uWind * 2.2 + aAt.w * 17.));
-        q = position.xy * (vS.xy + vS.z); vT = aTint; vec2 p = c + rot(q, aAt.z + bend + fl * 1.6);
+        q = position.xy * (vS.xy + vS.z); vT = aTint; vec2 p = c + rot(q + vec2(0., vS.y * leaf), aAt.z + bend + fl * .5);
         gl_Position = vec4((p - uRect.xy) / uRect.zw * 2. - 1., 0., 1.); }`,
-    fragmentShader: `varying vec2 q; varying vec3 vS; varying vec4 vT;
+    fragmentShader: `varying vec2 q; varying vec3 vS; varying vec4 vT; varying float vLeaf;
       void main(){ vec2 p = abs(q); float w = vS.x, l = vS.y, r = (l * l + w * w) / (2. * w), d = r - w; // a leaf is where two circles overlap
         float e = (p.y - l) * d > p.x * l ? length(p - vec2(0., l)) : length(p - vec2(-d, 0.)) - r;
+        e = vLeaf > .5 ? min(e, length(vec2(q.x, q.y - clamp(q.y, -l, 0.))) - min(w * .22, 1.1)) : length(vec2(q.x, q.y - clamp(q.y, -l, l))) - w; // its stalk; and a branch is one even line
         gl_FragColor = vec4(mix(vec3(1.), vT.rgb, vT.a * smoothstep(vS.z, -vS.z, e)), 1.); }` }));
   leaves.frustumCulled = false; const leafScene = new THREE.Scene(), flat = new THREE.Camera(); leafScene.add(leaves);
   const OLIVE = [0, 0, 0], PETAL = [1, 0.72, 0.7]; let count = 0;
@@ -40,15 +41,16 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
       const step = 13 * size, n = Math.ceil(len / step); let x = from.x, z = from.y, h = dir - bow;
       for (let i = 0; i < n; i++) {
         const t = i / n, along = lerp(k0, k1, t), s = lerp(soft[0], soft[1], along); h += (2 * bow) / n + (R() - 0.5) * 0.09; const dx = Math.cos(h), dz = Math.sin(h);
-        put(x + dx * step / 2, z + dz * step / 2, h - Math.PI / 2, -1, step * 0.72, lerp(2.6, 0.9, along) * size * (twig ? 0.6 : 1), s * 0.8, along, root, OLIVE, k);
+        put(x + dx * step / 2, z + dz * step / 2, h - Math.PI / 2, -1, step * 0.52, lerp(2.3, 0.8, along) * size * (twig ? 0.6 : 1), s * 0.8, along, root, OLIVE, k);
         for (const side of [-1, 1]) {
-          if (petals && i % 3 === (side > 0 ? 1 : 2)) { const cx = x + (dz * -side) * 17 * size, cz = z + dx * side * 17 * size, a0 = R() * TAU, ph = R(); for (let j = 0; j < 3; j++) { const a = a0 + (j * TAU) / 3 + R() * 0.3, d = 10.5 * size; put(cx + Math.cos(a) * d, cz + Math.sin(a) * d, a - Math.PI / 2, ph + j * 0.07, 14.5 * size, 9.6 * size, s, along, root, PETAL, k * 0.92); } }
-          else if (R() < (petals ? 0.55 : 0.93)) { const a = h + side * (0.5 + R() * 0.45), l = (petals ? 13 : 19 + R() * 9) * size * lerp(1, 0.72, t * t); put(x + dx * 3 + Math.cos(a) * (l + 2), z + dz * 3 + Math.sin(a) * (l + 2), a - Math.PI / 2, R(), l, (petals ? 6.5 : 4.3 + R() * 1.3) * size, s, along, root, OLIVE, k); }
-          if (!petals && R() < 0.1) put(x - dz * side * 9 * size, z + dx * side * 9 * size, 0, R(), 7.2 * size, 5.6 * size, s, along, root, OLIVE, k);
+          if (petals && i % 3 === (side > 0 ? 1 : 2)) { const cx = x + (dz * -side) * 17 * size, cz = z + dx * side * 17 * size, a0 = R() * TAU, ph = R(); put((x + cx) / 2, (z + cz) / 2, h, -1, 8.5 * size, 0.8 * size, s * 0.8, along, root, OLIVE, k); for (let j = 0; j < 3; j++) { const a = a0 + (j * TAU) / 3 + R() * 0.3, d = 10.5 * size; put(cx + Math.cos(a) * d, cz + Math.sin(a) * d, a - Math.PI / 2, ph + j * 0.07, 14.5 * size, 9.6 * size, s, along, root, PETAL, k * 0.92); } }
+          else if (R() < (petals ? 0.55 : 0.93)) { const a = h + side * (0.5 + R() * 0.45), l = (petals ? 13 : 19 + R() * 9) * size * lerp(1, 0.72, t * t); put(x + dx * 3 + Math.cos(a) * l, z + dz * 3 + Math.sin(a) * l, a - Math.PI / 2, R(), l, (petals ? 6.5 : 4.3 + R() * 1.3) * size, s, along, root, OLIVE, k); }
+          if (!petals && R() < 0.1) put(x - dz * side * 7.2 * size, z + dx * side * 7.2 * size, h + (side > 0 ? 0 : Math.PI), R(), 7.2 * size, 5.6 * size, s, along, root, OLIVE, k);
         }
         if (!twig && twigs && i > 2 && i % 5 === 3) { const side = (i / 5 | 0) % 2 ? 1 : -1; grow(new V2(x, z), h + side * 0.62, len * (1 - t) * 0.5 + 24 * size, -side * 0.16, along, Math.min(1, along + 0.35), root, true); }
         x += dx * step; z += dz * step;
-      } };
+      }
+      const l = (petals ? 13 : 20) * size; put(x + Math.cos(h) * (l - 2), z + Math.sin(h) * (l - 2), h - Math.PI / 2, R(), l, (petals ? 6 : 4.4) * size, lerp(soft[0], soft[1], k1), k1, root, OLIVE, k); }; // and one leaf at the very tip
     const d = b.clone().sub(a); grow(a, Math.atan2(d.y, d.x), d.length(), bow, 0, 1, [a.x, a.y, swing, R() * TAU], false);
   };
 
@@ -109,17 +111,17 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
   const hang = (f) => {
     const g = (x, y) => onGround(f.cam, x, y); count = 0;
     if (f.W < f.D) { // phone
-      branch(g(1.5, 1.05), g(-0.5, 0.0), { soft: [9, 1.6], k: 0.9, bow: 0.25, size: 0.8, seed: 5 });
+      branch(g(1.5, 1.05), g(-0.5, 0.0), { soft: [4.5, 1.4], k: 0.9, bow: 0.25, size: 0.8, seed: 5 });
       branch(g(-1.7, -0.25), g(-0.2, -0.98), { soft: [3, 0.7], bow: -0.2, size: 0.7, seed: 8 });
       branch(g(1.6, -1.5), g(0.1, -0.93), { soft: [3, 0.8], bow: 0.2, size: 0.66, seed: 3, petals: 1 });
     } else if (f.portrait) { // square
-      branch(g(1.4, 1.15), g(-0.3, 0.2), { soft: [9, 1.4], k: 0.9, bow: 0.25, size: 0.95, seed: 5 });
+      branch(g(1.4, 1.15), g(-0.3, 0.2), { soft: [5, 1.4], k: 0.9, bow: 0.25, size: 0.95, seed: 5 });
       branch(g(-1.5, -0.1), g(-0.5, -1.05), { soft: [3, 0.8], bow: -0.1, size: 0.8, seed: 8 });
       branch(g(1.5, -1.2), g(0.2, -0.95), { soft: [3, 0.8], bow: 0.12, size: 0.8, seed: 3, petals: 1 });
     } else {
-      branch(g(0.2, 1.4), g(-0.34, -0.35), { soft: [6, 0.8], bow: 0.2, seed: 5, size: 0.78 });
+      branch(g(0.2, 1.4), g(-0.34, -0.35), { soft: [4, 0.8], bow: 0.2, seed: 5, size: 0.78 });
       branch(g(-1.3, 0.25), g(-0.5, -1.0), { soft: [3, 0.7], bow: -0.25, seed: 8, size: 0.74 });
-      branch(g(-1.3, 1.45), g(-0.35, 0.8), { soft: [13, 11], k: 0.6, bow: 0.1, seed: 21, size: 1.2 });
+      branch(g(-1.3, 1.45), g(-0.35, 0.8), { soft: [7, 5], k: 0.6, bow: 0.1, seed: 21, size: 1.2 });
       branch(g(1.25, 0.1), g(0.35, -0.8), { soft: [2.5, 0.7], bow: 0.25, seed: 3, petals: 1, size: 0.85 });
     }
     quad.instanceCount = count; for (const k in at) at[k].needsUpdate = true; ground.position.z = -(f.D / 2 + 26); U.uBox.value.set(f.W / 2 + 3, f.D / 2 + 3, 0, 0); throw_.lay(f, ground.position.z); scatter(f);
