@@ -7,7 +7,7 @@ const FULL = { x: 0, y: 0, w: 1, h: 1 };
 
 export class Stage {
   constructor(canvas, { calm = false } = {}) {
-    this.canvas = canvas; this.calm = calm; this.worlds = new Map(); this.dpr = Math.min(devicePixelRatio || 1, kit.eager ? 2 : 1.6); /* phones: a third fewer pixels, hardly visible on a small screen */ this.scale = 1;
+    this.canvas = canvas; this.calm = calm; this.worlds = new Map(); this.tries = new Map(); this.dpr = Math.min(devicePixelRatio || 1, kit.eager ? 2 : 1.6); /* phones: a third fewer pixels, hardly visible on a small screen */ this.scale = 1;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', outputBufferType: THREE.HalfFloatType }));
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping;
     r.debug.checkShaderErrors = /[?&](manual|backdrop)\b/.test(location.search); // asking for errors makes the browser wait for every shader
@@ -24,19 +24,19 @@ export class Stage {
   }
   /** Start (or reuse) a world. Resolves when compiled and ready to draw. */
   load(slug) {
-    let s = this.worlds.get(slug); if (s) { s.used = performance.now(); return s.ready; }
+    let s = this.worlds.get(slug); if (s?.error && performance.now() - s.failed > 3000) { this.worlds.delete(slug); s = null; } if (s) { s.used = performance.now(); return s.ready; }
     s = { slug, used: performance.now(), f: { t: 0, dt: 0, p: 0, enter: 0, drag: { yaw: 0, pitch: 0 }, pointer: { x: 0, y: 0 }, tap: 0, taps: 0, level: 0, low: 0, high: 0, calm: this.calm, w: this.w, h: this.h, portrait: this.h > this.w, visible: false } };
     this.worlds.set(slug, s);
     s.ready = (async () => {
-      const mod = await import(new URL(`../worlds/${slug}/world.js`, import.meta.url).href);
+      const mod = await import(new URL(`../worlds/${slug}/world.js${this.tries.get(slug) ? '?again=' + this.tries.get(slug) : ''}`, import.meta.url).href) /* a browser may remember a failed address for good */;
       const world = await mod.default({ ...kit, renderer: this.renderer, calm: this.calm, quality: this.scale, portrait: this.h > this.w });
       if (s.dead) { kit.disposeScene(world.scene); world.dispose?.(); return null; }
       s.world = world; world.resize?.(this.w, this.h);
       world.update({ ...s.f, w: this.w, h: this.h }); this.apply(world);
       await this.compile(world.scene, world.camera);
-      s.ok = true; return s;
+      s.ok = true; this.tries.delete(slug); return s;
     })();
-    s.ready.catch((e) => { s.error = e; console.error(`[${slug}]`, e); });
+    s.ready.catch((e) => { s.error = e; s.failed = performance.now(); this.tries.set(slug, (this.tries.get(slug) || 0) + 1); console.error(`[${slug}]`, e); });
     return s.ready;
   }
   drop(slug) {
@@ -63,7 +63,7 @@ export class Stage {
     f.w = this.w; f.h = this.h; f.portrait = this.h > this.w; f.calm = this.calm; f.safe = input.safe || FULL;
     f.pointer.x = damp(f.pointer.x, input.pointer?.x ?? 0, 4, dt); f.pointer.y = damp(f.pointer.y, input.pointer?.y ?? 0, 4, dt);
     f.drag.yaw = input.drag?.yaw ?? 0; f.drag.pitch = input.drag?.pitch ?? 0;
-    f.tap = Math.max(0, f.tap - dt * 0.8); if (input.tap) { f.tap = 1; f.taps++; }
+    f.tap = Math.max(0, f.tap - dt * 0.8); if (input.tap) { f.tap = 1; f.taps++; f.at = { x: input.pointer?.x ?? 0, y: input.pointer?.y ?? 0 }; }
     f.level = input.audio?.level ?? 0; f.low = input.audio?.low ?? 0; f.high = input.audio?.high ?? 0;
     s.world.update(f);
     if (input.skipRender) return true;

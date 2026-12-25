@@ -82,8 +82,8 @@ export async function openBox(shell, { slugs, infos, go }) {
     const a = document.createElement('a'); a.href = `#${slug}`; a.innerHTML = '<span></span><small></small>'; a.children[0].textContent = c.short || inf.name; a.children[1].textContent = inf.maker;
     const li = document.createElement('li'); li.append(a); list.append(li);
     const cell = { slug, g, pair, pillow: dish.userData.pillow, a, c, lift: 0, want: 0, spin: 0, seen: 0, ok: false }; cells.push(cell);
-    a.addEventListener('pointerenter', () => { if (!kit.eager) return; clearTimeout(warm); warm = setTimeout(() => { stage.keep([slug]); stage.load(slug).catch(() => {}); }, 180); }); // hovering is a promise: get that world ready
-    for (const [e, v] of [['pointerenter', 1], ['pointerleave', 0], ['focus', 1], ['blur', 0]]) a.addEventListener(e, () => (cell.want = v));
+    a.addEventListener('pointerenter', () => { if (!kit.eager) return; clearTimeout(warm); warm = setTimeout(() => { if (shell.at) return; /* already inside a world */ stage.keep([slug]); stage.load(slug).catch(() => {}); }, 180); }); // hovering is a promise: get that world ready
+    for (const [e, v] of [['pointerenter', 1], ['pointerleave', 0], ['focus', 1], ['blur', 0]]) a.addEventListener(e, () => { cell.want = v; if (v) shell.pick?.(slug); });
     a.addEventListener('click', (e) => { e.preventDefault(); dive(i); });
   });
   layout(); makeLid();
@@ -106,35 +106,46 @@ export async function openBox(shell, { slugs, infos, go }) {
   let t = 0, open = 0, diving = null, loaded = false; ready.then(() => { loaded = true; shell.waiting?.(cells.every((c) => !c.ok) ? 'models' : null); });
   const v = new THREE.Vector3(), at = new THREE.Vector3(), pos = new THREE.Vector3();
   function dive(i) { if (diving) return; if (calm) return go(cells[i].slug); diving = { i, k: 0 }; clearTimeout(warm); stage.keep([cells[i].slug]); stage.load(cells[i].slug).catch(() => {}); document.body.style.setProperty('--paper', infos.get(cells[i].slug).paper); }
-  function frame(dt) {
-    if (!drawable) return; layout(); makeLid(); const w = innerWidth, h = innerHeight, portrait = h > w, y = scrollY; t += dt; if (loaded) open = Math.min(1, open + dt / (calm ? 0.01 : 2.6));
+  // the same case, met again at the end in evening light: see evening.js. `end` says how far through it we are
+  let late = false, eve = null, evening = null; const last = document.querySelector('#end'), blocks = [...last.querySelectorAll('.pair')], head = last.querySelector('h2'), bye = last.querySelector('.bye');
+  blocks.forEach((b) => { const c = cells.find((c) => c.slug === b.dataset.slug); for (const [e, v] of [['pointerenter', 1], ['pointerleave', 0], ['focusin', 1], ['focusout', 0]]) b.addEventListener(e, () => { c.want = v; if (v) shell.pick?.(c.slug); }); });
+  /** Get the ending ready while the last world is still being looked at. */
+  shell.dusk = () => (eve ||= ready.then(() => first).then(() => import('./evening.js')).then(async (m) => { back.prepare?.(); await new Promise((r) => setTimeout(r, 60)); return m; }).then((m) => m.evening({ box, lid, stage, cam, scene, slugs, look })).then((e) => (evening = e)).catch((e) => console.error('evening', e)));
+  function frame(dt, end) {
+    if (!drawable) return; layout(); makeLid(); const w = innerWidth, h = innerHeight, portrait = h > w, y = end ? end.past : scrollY; t += dt; if (loaded) open = Math.min(1, open + dt / (calm ? 0.01 : 2.6));
+    if (late !== !!end) { late = !!end; const l = back.evening?.(late) || back.look; Object.assign(shell.look, l); document.body.style.setProperty('--paper', l.paper); document.body.style.setProperty('--ink', l.ink); cells.forEach((c) => (c.want = c.lift = 0)); bf.hover = -1; bf.hoverK = 0; if (late) shell.dusk(); }
+    const q = end?.q ?? 0, turn = end ? smooth(0.40, 0.56, q) : 0, ajar = end ? Math.min(open, 1 - ease.sine(clamp((q - 0.46) / 0.19, 0, 1))) : open; // turn: from comparing to the closing picture; ajar: how far the lid is off
     // the box sits in the lower part of the page, under the title
-    const areaTop = (words.offsetTop + words.offsetHeight) / h + (portrait ? 0.015 : 0.03), areaH = 1 - areaTop - 0.015, tilt = portrait ? 1.05 : 0.86, half = Math.tan((10 * Math.PI) / 180);
-    const needW = (W + (portrait ? 62 : 44)) / 2 / (half * (w / h)), needH = (D * Math.sin(tilt) + 44) / 2 / half / areaH, dist = Math.max(needW, needH);
+    const one = cols === 1, tallest = end && !one ? Math.max(...blocks.map((b) => b.offsetHeight)) : 0, under = end ? (head.offsetTop + head.offsetHeight + (one ? 0 : tallest + 30)) / h : 0;
+    const areaTop = end ? lerp(under + 0.01, one ? 0.075 : portrait ? 0.12 : 0.08, turn) : (words.offsetTop + words.offsetHeight) / h + (portrait ? 0.015 : 0.03), areaH = (end ? lerp(0.985, Math.min(one ? 0.83 : portrait ? 0.76 : 0.80, bye.offsetTop / h - 0.02), turn) : 0.985) - areaTop, tilt = lerp(portrait ? 1.05 : 0.86, portrait ? 1.16 : 1.08, turn), half = Math.tan((10 * Math.PI) / 180);
+    const needW = (W + (portrait ? 62 : 44) + turn * (one ? 0 : portrait ? -20 : 40)) / 2 / (half * (w / h)), needH = (D * Math.sin(tilt) + (one ? lerp(44, 14, turn) : 44)) / 2 / half / areaH, dist = Math.max(needW, needH);
     at.set(0, 13, 0); pos.set(0, 13 + Math.sin(tilt) * dist, Math.cos(tilt) * dist);
     if (diving) { diving.k = Math.min(1, diving.k + dt / 0.95); const e = ease.inOut(diving.k), c = cells[diving.i]; c.want = 1; c.g.getWorldPosition(v); v.y += 26; at.lerp(v, e); pos.lerp(v.clone().add(new THREE.Vector3(0, 120, 90)), e); }
-    cam.aspect = w / h; cam.position.copy(pos); cam.lookAt(at); const off = (areaTop + areaH / 2 - 0.5) * (diving ? 1 - ease.inOut(diving.k) : 1); const shift = portrait && cols === 1 && !diving ? 0.19 : 0; cam.setViewOffset(w, h, shift * w, -off * h + (diving ? 0 : y), w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const off2 = ease.inOut(clamp(open * 1.25 - 0.06, 0, 1)); lid.position.set(0, 14.5 + off2 * 170, -off2 * 330); lid.rotation.x = -off2 * 0.5; lid.visible = off2 < 0.995;
+    cam.aspect = w / h; cam.position.copy(pos); cam.lookAt(at); const off = (areaTop + areaH / 2 - 0.5) * (diving ? 1 - ease.inOut(diving.k) : 1); const shift = portrait && cols === 1 && !diving ? 0.19 * (1 - turn) : 0; cam.setViewOffset(w, h, shift * w, -off * h + (diving ? 0 : y), w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const off2 = ease.inOut(clamp(ajar * 1.25 - 0.06, 0, 1)); lid.position.set(0, 14.5 + off2 * 170, -off2 * 330); lid.rotation.x = -off2 * 0.5; lid.visible = off2 < 0.995;
     cells.forEach((c, i) => {
-      const drop = smooth(0.3 + i * 0.08, 0.86 + i * 0.05, open); c.lift = damp(c.lift, c.want, 6, dt); c.spin = damp(c.spin, c.want ? c.spin + 1.1 : Math.round(c.spin / TAU) * TAU, 2.2, dt);
-      if (!c.ok) return; const rise = smooth(0.12, 0.62, open); c.pair.scale.setScalar(lerp(0.58, 1, rise)); /* small under the lid, then offered */ c.pair.position.y = c.lift * 17 + Math.sin(drop * Math.PI) * 5 + 3 * (1 - rise); c.pair.rotation.y = lerp(-0.9, 0, drop) + c.spin;
+      const drop = smooth(0.3 + i * 0.08, 0.86 + i * 0.05, ajar); c.lift = damp(c.lift, c.want, 6, dt); c.spin = damp(c.spin, c.want ? c.spin + 1.1 : Math.round(c.spin / TAU) * TAU, 2.2, dt);
+      if (!c.ok) return; const rise = smooth(0.12, 0.62, ajar); c.pair.scale.setScalar(lerp(0.58, 1, rise)); /* small under the lid, then offered */ c.pair.position.y = c.lift * 17 + Math.sin(drop * Math.PI) * 5 + 3 * (1 - rise); c.pair.rotation.y = lerp(-0.9, 0, drop) + c.spin;
       const px = (a, b, d) => { v.set(a, b, d).project(cam); return [(v.x * 0.5 + 0.5) * w, (0.5 - v.y * 0.5) * h + (diving ? 0 : y)]; }, { x: gx, z: gz } = c.g.position;
       const l = px(gx - CELL / 2, 24, gz)[0], rr = px(gx + CELL / 2, 24, gz)[0], up = px(gx, 28, gz - CELL / 2)[1], dn = px(gx, 6, gz + CELL / 2)[1], foot = px(gx, 1, D / 2 + 4)[1], brow = px(gx, 23, D / 2 + 4)[1], tall = c.a.children[0].offsetHeight + c.a.children[1].offsetHeight, row = cols === 1;
-      const R = row ? px(W / 2 + 6, 24, gz)[0] + 12 : 0; c.a.style.cssText = row ? `left:${l}px;top:${up}px;width:${w - l - 8}px;height:${dn - up}px;padding-left:${R - l}px` : `left:${l}px;top:${up}px;width:${rr - l}px;` + (portrait ? `padding-top:${foot - up + 18}px` : `height:${foot - up}px;padding-bottom:${Math.max(0, (foot - brow - tall) / 2)}px`); /* centred on the front of the case */ /* a tall window has room for the names below the box */ c.a.classList.toggle('row', row);
+      const R = row ? px(W / 2 + 6, 24, gz)[0] + 12 : 0;
+      if (end) { const b = blocks[i], fade = 1 - smooth(0.36, 0.44, q); b.style.cssText = (row ? `left:${R}px;top:${up}px;width:${w - R - 10}px;height:${dn - up}px;` : `left:${l + 10}px;top:${px(gx, 27, -D / 2 - 4)[1] - 20 + y}px;width:${rr - l - 20}px;translate:0 -100%;`) + `opacity:${fade};visibility:${fade > 0.01 ? 'visible' : 'hidden'}`; b.classList.toggle('row', row); return; }
+      c.a.style.cssText = row ? `left:${l}px;top:${up}px;width:${w - l - 8}px;height:${dn - up}px;padding-left:${R - l}px` : `left:${l}px;top:${up}px;width:${rr - l}px;` + (portrait ? `padding-top:${foot - up + 18}px` : `height:${foot - up}px;padding-bottom:${Math.max(0, (foot - brow - tall) / 2)}px`); /* centred on the front of the case */ /* a tall window has room for the names below the box */ c.a.classList.toggle('row', row);
       c.a.classList.toggle('up', c.want > 0);
     });
-    const away = clamp(y / (h * 0.42), 0, 1), fade = 1 - smooth(0.1, 0.8, away); list.style.opacity = diving ? 1 - diving.k * 3 : smooth(0.75, 1, open) * fade;
-    for (const n of title) n.style.opacity = diving ? 1 - smooth(0, 0.4, diving.k) : 1; if (kit.eager && open >= 1 && !diving && !warm) warm = setTimeout(() => stage.load(slugs[0]).catch(() => {}), 900);
+    const rise = smooth(0.12, 0.62, ajar); if (end) { evening?.update({ q, t, dt, cells, seen: shell.seen, rise, W, D, calm }); head.style.opacity = 1 - smooth(0.36, 0.44, q); const g = smooth(0.90, 0.985, q); bye.style.opacity = g; bye.style.visibility = g > 0.01 ? 'visible' : 'hidden'; } else evening?.hide();
+    const away = end ? clamp(end.over * 2, 0, 1) : clamp(y / (h * 0.42), 0, 1), fade = 1 - smooth(0.1, 0.8, away); list.style.opacity = diving ? 1 - diving.k * 3 : smooth(0.75, 1, open) * fade;
+    if (!end) for (const n of title) n.style.opacity = diving ? 1 - smooth(0, 0.4, diving.k) : 1; if (!end && kit.eager && open >= 1 && !diving && !warm) warm = setTimeout(() => shell.at || stage.load(slugs[0]).catch(() => {}), 900);
     shell.opened = open >= 1;
-    if (!loaded) { // the status sits on the lid, or beside it when the box is a column
+    if (!loaded && !end) { // the status sits on the lid, or beside it when the box is a column
       const P = (a, b, d) => { v.set(a, b, d).project(cam); return [(v.x * 0.5 + 0.5) * w, (0.5 - v.y * 0.5) * h]; }, m = P(0, 28, 0), e = P(W / 2 + 6, 24, 0)[0], q = document.querySelector('#wait').style, put = (x, y, z) => { q.setProperty('--wx', x + 'px'); q.setProperty('--wy', y + 'px'); q.setProperty('--ww', z + 'px'); };
       if (cols === 1) put((e + w - 44) / 2, m[1], w - 60 - e); else put(m[0], m[1], Math.min(380, w - 72));
     }
     const k = 1 - ease.sine(away), e = diving ? 1 - smooth(0.62, 1, diving.k) : 1, R = Math.hypot(w, h) * 0.55 * Math.min(k, e);
-    stage.canvas.style.visibility = 'visible'; stage.canvas.style.clipPath = R > Math.hypot(w, h) * 0.54 ? 'none' : `circle(${R}px at 50% ${h * (diving ? 0.5 : 0.5) - y * 0.4}px)`;
+    stage.canvas.style.visibility = 'visible'; stage.canvas.style.clipPath = R > Math.hypot(w, h) * 0.54 ? 'none' : `circle(${R}px at 50% ${h * 0.5 + (end ? end.over * h * 0.5 : -y * 0.4)}px)`;
     if (away < 1) {
       const on = cells.findIndex((c) => c.want > 0); if (on >= 0) bf.hover = on; bf.hoverK = damp(bf.hoverK, on >= 0 ? 1 : 0, 4, dt);
-      Object.assign(bf, { t, dt, open, away, dive: diving?.k ?? 0, w, h, portrait, W, D, cam }); bf.pointer.x = damp(bf.pointer.x, shell.input.pointer.x, 3, dt); bf.pointer.y = damp(bf.pointer.y, shell.input.pointer.y, 3, dt); bf.spots.length = 0; for (const c of cells) bf.spots.push(c.g.position); back.update?.(bf);
+      Object.assign(bf, { t, dt, quiet: !!end, open: end ? 1 : open, away: end ? 0 : away, dive: diving?.k ?? 0, w, h, portrait, W, D, cam }); bf.pointer.x = damp(bf.pointer.x, shell.input.pointer.x, 3, dt); bf.pointer.y = damp(bf.pointer.y, shell.input.pointer.y, 3, dt); bf.spots.length = 0; for (const c of cells) bf.spots.push(c.g.position); back.update?.(bf);
       stage.apply(look); r.info.reset(); r.render(scene, cam); }
     if (diving?.k >= 1) { const s = cells[diving.i].slug; diving = null; cells.forEach((c) => (c.want = 0)); go(s); }
   }

@@ -33,3 +33,8 @@ export default function (ac, out, { bed = false } = {}) { // bed: only the night
   let done = false;
   return { stop() { if (done) return; done = true; const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), t); master.gain.exponentialRampToValueAtTime(0.0001, t + 1); for (const n of nodes) if (n.stop) n.stop(t + 1.05); const last = nodes.find((n) => n.stop); if (last) last.onended = () => { for (const n of nodes) n.disconnect(); }; } };
 }
+
+const step = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, slide = (a, b, k) => a * (b / a) ** k;
+/** Far off between the trees, until the earbud touches the wood like a needle. */
+export const follow = (p) => { const on = step(0.408, 0.432, p); return { cut: slide(1700, 19000, on), low: slide(230, 10, on), gain: 0.72 + 0.28 * on }; };
+export const answer = { kind: 'wood', from: 64, to: 76, late: 0, loud: 0.42, plain: [329.63, 493.88, 440] };

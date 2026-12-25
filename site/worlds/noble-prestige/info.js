@@ -1,6 +1,7 @@
 export default {
   maker: 'Noble Audio', name: 'FoKus Prestige Encore',
   intro: 'Two small shells cut from solid wood striped in midnight blue and grey, sealed under clear lacquer. Four drivers sit inside each one.',
+  hint: 'Drag to turn it. Tap to light the rings.',
   paper: '#3b545c', ink: '#eff3f0', sides: ['left', 'right', 'left'], aperture: [0.2, 0.225, 0.92], fonts: 'family=Rosarivo',
   story: { title: 'The shell is real wood', text: 'Noble machines each shell from solid wood. Look closely and you see stripes on the flat face and pools where the surface curves.' },
   facts: { title: 'What is inside the wood', rows: [

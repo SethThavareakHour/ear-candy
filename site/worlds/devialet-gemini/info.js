@@ -1,6 +1,7 @@
 export default {
   maker: 'Devialet', name: 'Gemini\u00a0II Opéra de Paris',
   intro: 'White and gold earbuds made with the Paris Opera. The curtain at its Palais Garnier is a painting of a curtain.',
+  hint: 'Drag to turn it. Tap to applaud.',
   paper: '#3d060f', ink: '#fbeee2', sides: ['left', 'right', 'left'], aperture: [0.215, 0.309, 1],
   fonts: 'family=Bodoni+Moda:opsz,wght@6..96,400..600',
   story: { title: 'A small gold stage', text: 'Charles Garnier chose red velvet for the seats and the walls of the boxes, a cloth known to be kind to a woman’s complexion. Look into the scoop: satin gold, a fine metal mesh, and a raised disc throwing its own small shadow.' },

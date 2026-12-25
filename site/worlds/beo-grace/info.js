@@ -1,6 +1,7 @@
 export default {
   maker: 'Bang & Olufsen', name: 'Beo Grace',
   intro: 'A slim column of polished aluminium with a soft black pebble behind it. It looks like jewellery and weighs six grams.',
+  hint: 'Drag to turn it. Tap the sea.',
   paper: '#e8dad9', ink: '#2a2226', sides: ['left', 'right', 'left'], aperture: [0.15, 0.27, 1], fonts: 'family=Italiana',
   story: { title: 'Aluminium, polished by hand', text: 'Each stem is aluminium, polished by hand until it is a mirror. The stem comes from Bang & Olufsen’s own A8, a wired earphone from years ago. Come close and the whole horizon lies along it as one line of light.' },
   facts: { title: 'Home, and at rest', rows: [

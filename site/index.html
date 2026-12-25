@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Meli</title>
-<meta name="claude:search" content="Meli (Greek for honey): a 3D showcase of three of the finest wireless earbuds. Open a jeweller's case on a sunlit terrace, pick a pair, and scroll through a small world made for it, with a 3D earbud you can turn, its story and its facts. Ends with a side-by-side comparison of price, weight and battery.">
+<meta name="claude:search" content="Meli (Greek for honey): a 3D showcase of three of the finest wireless earbuds. Open a jeweller's case on a sunlit terrace, pick a pair, and scroll through a small world made for it, with a 3D earbud you can turn, its story and its facts. Ends with the three side by side in evening light, and a thread of honey.">
+<meta name="description" content="Three of the finest pairs of wireless earbuds, each in a small 3D world of its own: a sea of liquid metal, a listening tree, a night at the opera.">
+<meta property="og:type" content="website"><meta property="og:title" content="Meli: three pairs of earbuds, three small worlds"><meta property="og:description" content="Open the case, pick a pair and step into the world made for it.">
+<meta property="og:url" content="https://seththavareakhour.github.io/ear-candy/"><meta property="og:image" content="https://seththavareakhour.github.io/ear-candy/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Three pairs of earbuds resting on silk pillows in an open white case, in leaf-dappled sunlight"><meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2715%27 fill=%27%23d42a43%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%278%27 fill=%27%23fbeee2%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,8 +14,8 @@
 <link rel="stylesheet" href="css/site.css">
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 <!-- needed first: written by tools/weigh.mjs -->
-<link rel="modulepreload" href="js/shell.js" data-kb="6">
-<link rel="modulepreload" href="lib/stage.js" data-kb="2">
+<link rel="modulepreload" href="js/shell.js" data-kb="8">
+<link rel="modulepreload" href="lib/stage.js" data-kb="3">
 <link rel="modulepreload" href="vendor/three/build/three.module.js" data-kb="92">
 <link rel="modulepreload" href="vendor/three/build/three.core.js" data-kb="105">
 <link rel="modulepreload" href="lib/kit.js" data-kb="6">
@@ -21,7 +24,7 @@
 <link rel="modulepreload" href="vendor/three/addons/utils/BufferGeometryUtils.js" data-kb="5">
 <link rel="modulepreload" href="vendor/three/addons/utils/SkeletonUtils.js" data-kb="2">
 <link rel="modulepreload" href="js/order.js" data-kb="1">
-<link rel="modulepreload" href="js/home.js" data-kb="7">
+<link rel="modulepreload" href="js/home.js" data-kb="8">
 <link rel="modulepreload" href="js/cups.js" data-kb="1">
 <link rel="modulepreload" href="js/backdrops/terrace.js" data-kb="8">
 <link rel="modulepreload" href="js/entrances/v2.js" data-kb="7">
@@ -47,12 +50,13 @@
 <main id="main">
   <section id="box">
     <h1>Meli</h1>
-    <p>Greek for honey, and one letter away from <i>melos</i>, song. Three of the finest pairs of earbuds made today, each in a small world of its own. Pick one.</p>
+    <p>Greek for honey, and a close neighbour of <i>melos</i>, song. Three of the finest pairs of earbuds made today, each in a small world of its own. Pick one.</p>
     <ul id="tray"></ul>
   </section>
   <div id="worlds"></div>
-  <section id="choose"></section>
+  <section id="end" aria-label="All three together"></section>
 </main>
+<footer id="foot"></footer>
 <script>
 // The status while the box is on its way. A plain script, so that it runs at once and even an old browser can say why nothing comes.
 (function () {

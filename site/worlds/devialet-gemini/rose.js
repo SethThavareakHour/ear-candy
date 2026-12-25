@@ -1,15 +1,19 @@
 // A rose for each tap: thrown from the house, one soft bounce, and it stays where it lands.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-export function roses(kit, max = 9) {
-  const { THREE, seeded, clamp, smooth } = kit, { PI, sin, cos, exp, pow } = Math;
-  const paint = (g, f) => { const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(f(p.getX(i), p.getY(i), p.getZ(i), i), i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; };
-  // the bloom: one long petal ribbon wound outward
-  const nu = 14, nv = 460, P = [], C = [], I = [];
+/** The bloom: one long petal ribbon wound outward, about 11 mm across. nv: how finely it is wound. */
+export function flower({ THREE, clamp }, nv = 460) {
+  const { PI, sin, cos, exp, pow } = Math;
+  const nu = 14, P = [], C = [], I = [];
   for (let j = 0; j <= nv; j++) { const th = -2 * PI + (j / nv) * 17 * PI, phi = (PI / 2) * exp(-th / (8 * PI)), m = (((3.6 * th) % (2 * PI)) + 2 * PI) % (2 * PI), X = 1 - 0.5 * pow(1.25 * pow(1 - m / PI, 2) - 0.25, 2);
     for (let i = 0; i <= nu; i++) { const x = i / nu, y = 1.95653 * x * x * pow(1.27689 * x - 1, 2) * sin(phi), r = X * (x * sin(phi) + y * cos(phi)), h = X * (x * cos(phi) - y * sin(phi));
       P.push(r * sin(th) * 5.6, h * 5.6, r * cos(th) * 5.6); const s = clamp(0.16 + 0.84 * pow(x, 2.2) * (0.75 + 0.25 * X), 0, 1), q = j / nv; C.push(0.42 * s, 0.012 * s + 0.03 * s * q * pow(x, 6), 0.022 * s + 0.03 * s * q * pow(x, 6)); } }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
-  const bloom = new THREE.BufferGeometry(); bloom.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bloom.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); bloom.setIndex(I); bloom.computeVertexNormals();
+  const bloom = new THREE.BufferGeometry(); bloom.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bloom.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); bloom.setIndex(I); bloom.computeVertexNormals(); return bloom;
+}
+export function roses(kit, max = 9) {
+  const { THREE, seeded, clamp, smooth } = kit, { PI, sin, cos, exp, pow } = Math;
+  const paint = (g, f) => { const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(f(p.getX(i), p.getY(i), p.getZ(i), i), i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; };
+  const bloom = flower(kit);
   const curve = new THREE.CatmullRomCurve3([[0, 0.6, 0], [0.3, -5, 0.2], [-0.4, -13, 0.6], [0.6, -22, -0.2]].map((v) => new THREE.Vector3(...v))), green = () => [0.018, 0.034, 0.012];
   const stem = paint(new THREE.TubeGeometry(curve, 24, 0.38, 7), green);
   const leaf = (y, a, s) => { const g = new THREE.PlaneGeometry(1, 1, 6, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) * 2, v = p.getY(i) + 0.5, w = 1.9 * sin(PI * pow(v, 0.8)) * (1 - 0.12 * Math.abs(sin(v * 22))); p.setXYZ(i, u * w, v * 7.4, 0.35 * Math.abs(u) * w - 1.6 * v * v + 0.3 * sin(v * 9)); } g.scale(s, s, s).rotateX(0.9).rotateY(a).translate(0, y, 0); g.computeVertexNormals(); return paint(g, () => [0.022, 0.044, 0.014]); };

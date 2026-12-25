@@ -1,9 +1,10 @@
 // Midday on a Greek island, from above: pale limewashed plaster, one low step, and the soft shadows of an olive branch and a bougainvillea moving in the breeze.
 export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
   const { clamp, damp, lerp, smooth, ease, seeded, TAU } = kit, { Vector2: V2, Vector3: V3, Vector4: V4 } = THREE;
-  const paper = '#f5f0e8', ink = '#2c3a36';
+  const paper = '#f5f0e8', ink = '#2c3a36', dusk = { paper: '#ecd9cd', ink: '#3a2a33' };
   scene.background = new THREE.Color(paper); scene.environment.userData.target?.dispose();
   scene.environment = kit.studio(renderer, { top: ['#dbe8ff', 1.7], mid: '#8f8a90', low: ['#fff0dc', 1.0], size: 512, cards: [{ pos: [-12, 17, 6], size: [9, 7], power: 9, color: '#fff3dc' }, { pos: [14, 12, -6], size: [4, 16], power: 6, color: '#ffffff' }, { pos: [2, 14, 16], size: [16, 3], power: 4 }, { pos: [0, 4, -18], size: [40, 5], power: 0.12, color: '#b9c8d8' }] });
+  const noon = scene.environment; let gone = null, sunny = '#fff0d8';
   scene.environmentIntensity = 0.8; sun.color.set('#fff0d8'); sun.intensity = 3.0; sun.position.set(-215, 330, 160); sun.shadow.radius = 3;
   mats.card.color.set('#fffaf0'); mats.card.roughness = 0.75; mats.suede.color.set('#dccfbd'); mats.gold.color.set('#e6c48e');
 
@@ -68,9 +69,9 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
   const NX = 140, pos = [], along = [], idx = [], step = new THREE.BufferGeometry();
   for (let j = 0; j < prof.length; j++) for (let i = 0; i <= NX; i++) { const u = (i / NX) * 2 - 1, x = 900 * u * Math.abs(u), [z, y, s] = prof[j], k = Math.exp(-(z * z) / 1500); pos.push(x, y - (y > 9 ? k * (0.5 + 0.5 * Math.sin(x * 0.047)) : 0), z + k * (1.7 * Math.sin(x * 0.021 + 1) + 0.8 * Math.sin(x * 0.058))); along.push(s); if (j && i) { const b = j * (NX + 1) + i, a = b - NX - 1; idx.push(a - 1, a, b, a - 1, b, b - 1); } }
   step.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); step.setAttribute('along', new THREE.Float32BufferAttribute(along, 1)); step.setIndex(idx); step.computeVertexNormals();
-  const plaster = new THREE.ShadowMaterial({ transparent: false }), own = { ...U, uWall: { value: wall.texture } }; kit.patch(plaster, { uniforms: own, vertex: 'vN = normal; vA = along;' });
+  const plaster = new THREE.ShadowMaterial({ transparent: false }), own = { ...U, uWall: { value: wall.texture }, uDusk: { value: 0 } }; kit.patch(plaster, { uniforms: own, vertex: 'vN = normal; vA = along;' });
   const first = plaster.onBeforeCompile; plaster.onBeforeCompile = (s) => { first(s); s.vertexShader = 'attribute float along; varying vec3 vN; varying float vA;\n' + s.vertexShader;
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vN; varying float vA; uniform sampler2D uWall; uniform vec3 uSun; uniform vec4 uBox; ${LEAF}
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vN; varying float vA; uniform sampler2D uWall; uniform float uDusk; uniform vec3 uSun; uniform vec4 uBox; ${LEAF}
       vec3 shown(vec3 c){ float p = max(c.r, max(c.g, c.b)); return c * (p > .76 ? (.0576 / (1.002 - min(p, .985)) + .52) / p : 1.) + .04; } // undoes the tone curve, so colours below are the ones on screen
       void main() {`).replace(/gl_FragColor = vec4\( color[^;]*;/, `
       vec3 P = vWorld; vec4 a = texture2D(uWall, P.xz / 560.), b = texture2D(uWall, P.zx / 128. + vec2(.37, .11) + P.y * .01);
@@ -80,7 +81,7 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
       vec2 q = abs(P.xz) - uBox.xy; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.), low = 1. - step(6., P.y);
       float ao = 1. - .42 * exp(-max(d, 0.) / 7.) * low; ao *= 1. - .22 * exp(-max(-vA, 0.) / 5.) * low;
       vec3 leaf = leafLight(P), light = leaf * getShadowMask() * max(dot(N, uSun), 0.) * mix(vec3(1.), uTint, .4);
-      vec3 sky = vec3(.665, .685, .70) * (.8 + .2 * N.y), c = mix(lime * (sky + vec3(.33, .295, .235) * light), blue * (.70 + .32 * light), paint * (1. - .75 * worn)) * ao;
+      vec3 sky = mix(vec3(.665, .685, .70), vec3(.625, .575, .605), uDusk) * (.8 + .2 * N.y), c = mix(lime * (sky + mix(vec3(.33, .295, .235), vec3(.60, .42, .245), uDusk) * light), blue * (mix(vec3(.70), vec3(.60, .53, .60), uDusk) + mix(vec3(.32), vec3(.66, .42, .22), uDusk) * light), paint * (1. - .75 * worn)) * ao;
       c += vec3(.06, .015, -.01) * leaf.g * max(1. - leaf.g, 0.) * (1. - paint) * step(.5, light.r + .5); c += vec3(.0, .012, .01) * exp(-max(-vA, 0.) / 9.) * low * (1. - paint);
       gl_FragColor = vec4(shown(c), 1.);`); };
   const ground = new THREE.Mesh(step, plaster); ground.receiveShadow = true; ground.frustumCulled = false; scene.add(ground);
@@ -121,16 +122,22 @@ export default ({ THREE, kit, scene, renderer, calm, box, sun, mats }) => {
     quad.instanceCount = count; for (const k in at) at[k].needsUpdate = true; ground.position.z = -(f.D / 2 + 26); U.uBox.value.set(f.W / 2 + 3, f.D / 2 + 3, 0, 0); scatter(f);
   };
   const tints = [new THREE.Color(0.96, 1.02, 0.98), new THREE.Color(1.06, 1.0, 0.84), new THREE.Color(1.08, 0.94, 0.92)], tint = new THREE.Color(), spot = new V3();
-  return { look: { paper, ink }, update(f) {
+  /** The same terrace late in the day: a low apricot sun, long shadows, lilac in the shade. */
+  const prepare = () => (gone ||= kit.studio(renderer, { top: ['#dcd9ea', 1.4], mid: ['#a3918f', 0.95], low: ['#ffe8cf', 0.9], size: 512, cards: [{ pos: [-16, 8, 6], size: [10, 8], power: 10, color: '#ffc98a' }, { pos: [14, 12, -6], size: [4, 16], power: 4.5, color: '#e6d6ff' }, { pos: [2, 14, 16], size: [16, 3], power: 3.2, color: '#ffe9d2' }, { pos: [-10, 3, -16], size: [24, 5], power: 1.6, color: '#ffb478' }] })), evening = (on) => {
+    if (on) prepare();
+    scene.environment = on ? gone : noon; scene.environmentIntensity = on ? 0.85 : 0.8; sunny = on ? '#ffd6a4' : '#fff0d8'; sun.intensity = on ? 2.7 : 3.0; sun.position.set(...(on ? [-300, 215, 118] : [-215, 330, 160])); sun.shadow.radius = on ? 4 : 3; own.uDusk.value = on ? 1 : 0;
+    U.uSlant.value.set(S.x / S.y, S.z / S.y); U.uSun.value.copy(S).divideScalar(S.y); scene.background.set(on ? dusk.paper : paper); return on ? dusk : { paper, ink };
+  };
+  return { look: { paper, ink }, prepare, evening, update(f) {
     const key = `${f.w} ${f.h} ${f.D}`; if (key !== was && !f.dive && f.away < 0.02) { was = key; hang(f); }
     // the picture of the shadows covers just the ground in view
     const c = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => onGround(f.cam, x, y)), x0 = Math.min(...c.map((p) => p.x)) - 12, x1 = Math.max(...c.map((p) => p.x)) + 30, z0 = Math.min(...c.map((p) => p.y)) - 12, z1 = Math.max(...c.map((p) => p.y)) + 12; U.uRect.value.set(x0, z0, x1 - x0, z1 - z0);
     const opening = Math.sin(Math.PI * smooth(0, 1, f.open)); gust = damp(gust, 0.32 + 0.95 * opening + 0.22 * f.hoverK, 2.5, f.dt); if (!calm) wind += f.dt * (0.55 + 0.9 * gust);
     U.uWind.value = wind; U.uGust.value = calm ? 0.3 : gust; U.uLean.value = calm ? 0 : f.pointer.x * 0.5 + opening * 0.9;
     if (f.hover >= 0) spot.lerp(A.copy(f.spots[f.hover]), 1 - Math.exp(-4 * f.dt)), tint.lerp(tints[f.hover % 3], 1 - Math.exp(-4 * f.dt)); U.uSpot.value.set(spot.x - U.uSlant.value.x * 24, spot.z - U.uSlant.value.y * 24, f.hoverK);
-    U.uTint.value.copy(white).lerp(tint, f.hoverK * 0.5); sun.color.set('#fff0d8').multiply(U.uTint.value);
-    lying.forEach((b, i) => { const e = ease.out(clamp(f.open * 1.2 - b.n * 0.035, 0, 1)), k = 1 - e, up = b.z < ground.position.z ? H : 0, n = calm ? 0 : Math.sin(wind * 1.6 + b.n * 2.1) * gust * 0.05; // the breeze that takes the lid brings them in
-      A.set(b.x - k * 110, up + b.lift + Math.sin(k * Math.PI) * 26 + b.s * 0.02, b.z + k * 34); Q.setFromEuler(E.set(b.tip * 0.6 + n + k * 2.2, b.r + k * 5 + n, b.tip + k * 3, 'YXZ')); kin.setMatrixAt(i, M.compose(A, Q, Z.set(b.leaf ? b.s * 0.42 : b.s, b.s, b.s))); }); kin.instanceMatrix.needsUpdate = true;
+    U.uTint.value.copy(white).lerp(tint, f.hoverK * 0.5); sun.color.set(sunny).multiply(U.uTint.value);
+    lying.forEach((b, i) => { const e = f.quiet && (b.z < -f.D / 2 - 10 || (f.W < f.D && b.z > f.D / 2)) ? 0 : ease.out(clamp(f.open * 1.2 - b.n * 0.035, 0, 1)), /* quiet: words stand here at the end */ k = 1 - e, up = b.z < ground.position.z ? H : 0, n = calm ? 0 : Math.sin(wind * 1.6 + b.n * 2.1) * gust * 0.05; // the breeze that takes the lid brings them in
+      A.set(b.x - k * 110, up + b.lift + Math.sin(k * Math.PI) * 26 + b.s * 0.02, b.z + k * 34); Q.setFromEuler(E.set(b.tip * 0.6 + n + k * 2.2, b.r + k * 5 + n, b.tip + k * 3, 'YXZ')); kin.setMatrixAt(i, M.compose(A, Q, Z.set(b.leaf ? b.s * 0.42 : b.s, b.s, b.s).multiplyScalar(f.quiet ? smooth(0, 0.4, e) : 1))); }); kin.instanceMatrix.needsUpdate = true;
     draw(leafScene, flat, leafMap);
   } };
 };

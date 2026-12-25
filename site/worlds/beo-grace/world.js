@@ -103,7 +103,7 @@ export default async function create(kit) {
   // ───────── taps: a drop falls where you touch
   const falls = [], ray = new THREE.Raycaster(), sea0 = new THREE.Plane(new V3(0, 1, 0), 0), hit = new V3(); let seen = 0, lies = false;
   const touch = (f) => {
-    ray.setFromCamera(new THREE.Vector2(f.pointer.x, f.pointer.y), camera); const d = ray.ray.direction; if (d.y > -0.03) d.y = -0.03; d.normalize();
+    ray.setFromCamera(new THREE.Vector2(f.at.x, f.at.y), camera); const d = ray.ray.direction; if (d.y > -0.03) d.y = -0.03; d.normalize();
     if (!ray.ray.intersectPlane(sea0, hit)) return; const m = Math.hypot(hit.x, hit.z), far = Math.max(18, camera.position.length() * 0.26); if (m > far) hit.multiplyScalar(far / m); if (lies && Math.abs(hit.x + 4) < 26 && hit.z < 13) hit.z = 13; // never behind the stem
     falls.push({ x: hit.x, z: hit.z, t: f.t, k: clamp(camera.position.length() / 200, 0.4, 1.5) }); if (falls.length > 4) falls.shift();
   };

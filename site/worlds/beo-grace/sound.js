@@ -28,3 +28,8 @@ export default function (ac, out, { bed = false } = {}) { // bed: only the drops
   let done = false;
   return { stop() { if (done) return; done = true; const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + 1); for (const s of live) s.stop(t + 1.05); live[0].onended = () => { for (const n of nodes) n.disconnect(); }; } };
 }
+
+const step = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, slide = (a, b, k) => a * (b / a) ** k;
+/** The music goes under with the earbud, and comes up as the silver gathers. */
+export const follow = (p) => { const under = step(0.335, 0.385, p) * (1 - step(0.452, 0.50, p)); return { cut: slide(19000, 430, under), gain: 1 + 0.5 * under, sway: under }; };
+export const answer = { kind: 'drop', from: 74, to: 86, late: 0.46, loud: 0.30, plain: [587.33, 880, 739.99] }; // the drop needs a moment to fall

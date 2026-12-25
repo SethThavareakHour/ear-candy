@@ -31,3 +31,8 @@ export default function (ac, out, { bed = false } = {}) { // bed: only the air o
   let done = false;
   return { stop() { if (done) return; done = true; const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + 1); nodes.forEach((s) => s.stop(t + 1.05)); nodes[0].onended = () => all.forEach((x) => x.disconnect()); } };
 }
+
+const step = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, slide = (a, b, k) => a * (b / a) ** k;
+/** Behind the curtain it is muffled; it blooms as the curtain parts, and is shut away again when it falls. */
+export const follow = (p) => { const on = step(0.05, 0.15, p) * (1 - step(0.885, 0.955, p)); return { cut: slide(620, 19000, on), gain: 0.8 + 0.2 * on }; };
+export const answer = { kind: 'celesta', from: 76, to: 88, late: 0, loud: 0.26, plain: [587.33, 880, 698.46] };
