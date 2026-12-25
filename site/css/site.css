@@ -8,7 +8,7 @@ h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; } ul { list-style: none; } a 
 main { position: relative; z-index: 1; }
 
 #bar { position: fixed; z-index: 5; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 18px clamp(16px, 3vw, 40px); pointer-events: none; color: var(--ink); }
-#bar > * { pointer-events: auto; font: 500 16px/1 var(--body); color: inherit; min-height: 44px; display: inline-flex; align-items: center; }
+#bar #tune { margin-left: auto; margin-right: 18px; font-size: 14px; font-weight: 400; text-align: right; pointer-events: none; } #bar > * { pointer-events: auto; font: 500 16px/1 var(--body); color: inherit; min-height: 44px; display: inline-flex; align-items: center; }
 #home { transition: opacity .4s; } html:not([data-live]) #home { opacity: 0; pointer-events: none; }
 #home { font: 900 22px/1 var(--swash); text-decoration: none; }
 #sound { background: none; border: 0; cursor: pointer; padding: 0 4px; }
@@ -48,7 +48,7 @@ body { transition: background-color .7s; }
 #choose h2 { font: 900 clamp(38px, 5.6vw, 92px)/1 var(--display); margin-bottom: .6em; }
 #choose table { width: 100%; border-collapse: collapse; } #choose th, #choose td { text-align: left; vertical-align: baseline; padding: 16px 18px 16px 0; } #choose thead th { font-weight: 500; padding-block: 0 8px; }
 #choose tbody th { font: 400 clamp(20px, 1.8vw, 28px)/1.15 var(--display); font-variant-ligatures: none; padding-left: 34px; position: relative; } #choose tbody th::before { content: ''; position: absolute; left: 0; top: 20px; width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px var(--home-ink); } #choose tbody th span { display: block; font: 400 15px/1.4 var(--body); }
-#choose tbody tr { box-shadow: 0 -1px color-mix(in srgb, var(--home-ink) 20%, transparent); } #choose .note { margin-top: 40px; max-width: 66ch; } #choose summary { cursor: pointer; font-weight: 500; min-height: 44px; display: flex; align-items: center; margin-top: 12px; } #choose details ul { columns: 260px; font-size: 15px; }
+#choose tbody tr { box-shadow: 0 -1px color-mix(in srgb, var(--home-ink) 20%, transparent); } #choose .note { margin-top: 40px; max-width: 66ch; } #choose summary { cursor: pointer; font-weight: 500; min-height: 44px; display: flex; align-items: center; margin-top: 12px; } #choose details ul { columns: 260px; font-size: 15px; } #choose details ul.music { columns: auto; }
 @media (max-aspect-ratio: 1/1) { #box { display: block; padding-top: 74px; } #box h1 { font-size: min(36vw, 19svh); margin-bottom: .1em; } #box > p { margin-top: 14px; font-size: 17px; } }
 @media (max-width: 760px) { #choose { padding-right: 46px; } #choose thead { display: none; } #choose tr { display: block; padding: 18px 0; } #choose th, #choose td { display: block; padding: 2px 0 2px 34px !important; } #choose td::before { content: attr(data-l) ' '; opacity: .72; } #choose tbody th::before { top: 6px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

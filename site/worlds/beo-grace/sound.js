@@ -1,5 +1,5 @@
 // Metal bowls struck very far away, single drops, and long pure tones. Three loops of unequal length drift against each other, so nothing needs a timer.
-export default function (ac, out) {
+export default function (ac, out, { bed = false } = {}) { // bed: only the drops, to lie under a recording
   const sr = Math.max(16000, ac.sampleRate / 2), now = ac.currentTime, nodes = [], live = [];
   const keep = (n) => (nodes.push(n), n), gain = (v, to) => { const g = keep(ac.createGain()); g.gain.value = v; if (to) g.connect(to); return g; };
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -18,12 +18,12 @@ export default function (ac, out) {
   const drop = (d, at, f, v) => { let ph = 0; const n = Math.floor(0.22 * sr), n0 = Math.floor(at * sr); for (let i = 0; i < n; i++) { const t = i / sr; ph += (2 * Math.PI * f * (1 + 0.55 * (1 - Math.exp(-t * 38)))) / sr; d[(n0 + i) % d.length] += Math.sin(ph) * v * Math.exp(-t * 26) * Math.min(1, t / 0.0015); } };
   const loop = (seconds, pan, write, level) => { const b = ac.createBuffer(1, Math.floor(seconds * sr), sr); write(b.getChannelData(0)); const s = keep(ac.createBufferSource()), p = keep(ac.createStereoPanner()), g = gain(level); s.buffer = b; s.loop = true; p.pan.value = pan; s.connect(g).connect(p); p.connect(room); p.connect(dry); s.start(now + 0.15); live.push(s); };
 
-  loop(26.7, -0.35, (d) => { bowl(d, 0.6, 220, 0.5); bowl(d, 7.9, 329.63, 0.34); bowl(d, 13.4, 146.83, 0.5); bowl(d, 20.8, 293.66, 0.36); }, 0.30);
-  loop(34.3, 0.4, (d) => { bowl(d, 4.2, 440, 0.26); bowl(d, 11.6, 246.94, 0.36); bowl(d, 17.7, 369.99, 0.26); bowl(d, 28.1, 220, 0.4); }, 0.30);
+  if (!bed) loop(26.7, -0.35, (d) => { bowl(d, 0.6, 220, 0.5); bowl(d, 7.9, 329.63, 0.34); bowl(d, 13.4, 146.83, 0.5); bowl(d, 20.8, 293.66, 0.36); }, 0.30);
+  if (!bed) loop(34.3, 0.4, (d) => { bowl(d, 4.2, 440, 0.26); bowl(d, 11.6, 246.94, 0.36); bowl(d, 17.7, 369.99, 0.26); bowl(d, 28.1, 220, 0.4); }, 0.30);
   loop(19.1, 0.1, (d) => { drop(d, 2.3, 980, 0.5); drop(d, 2.52, 1320, 0.2); drop(d, 6.1, 1174.7, 0.36); drop(d, 9.7, 880, 0.46); drop(d, 15.2, 1318.5, 0.34); drop(d, 15.38, 1760, 0.14); }, 0.16);
 
   // long tones that swell and fade like light on metal
-  [[146.83, 0.040, 0.043, 0], [220, 0.030, 0.031, 1.7], [293.66, 0.020, 0.057, 3.1], [440.6, 0.009, 0.071, 4.4]].forEach(([f, a, rate, phase]) => { const o = keep(ac.createOscillator()), g = gain(a, wet), l = keep(ac.createOscillator()), lg = gain(a * 0.85, g.gain), lag = keep(ac.createDelay(40)); o.frequency.value = f; l.frequency.value = rate; lag.delayTime.value = phase; l.connect(lag).connect(lg); o.connect(g); o.start(now); l.start(now); live.push(o, l); });
+  if (!bed) [[146.83, 0.040, 0.043, 0], [220, 0.030, 0.031, 1.7], [293.66, 0.020, 0.057, 3.1], [440.6, 0.009, 0.071, 4.4]].forEach(([f, a, rate, phase]) => { const o = keep(ac.createOscillator()), g = gain(a, wet), l = keep(ac.createOscillator()), lg = gain(a * 0.85, g.gain), lag = keep(ac.createDelay(40)); o.frequency.value = f; l.frequency.value = rate; lag.delayTime.value = phase; l.connect(lag).connect(lg); o.connect(g); o.start(now); l.start(now); live.push(o, l); });
 
   let done = false;
   return { stop() { if (done) return; done = true; const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + 1); for (const s of live) s.stop(t + 1.05); live[0].onended = () => { for (const n of nodes) n.disconnect(); }; } };

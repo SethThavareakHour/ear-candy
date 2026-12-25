@@ -6,6 +6,7 @@ export default {
   facts: { title: 'Home, and at rest', rows: [
     ['Price', 'US$1,500 in the United States'], ['Weight', '6 g each'], ['Listening', 'Up to 4.5 hours with noise cancelling, up to 17 with the case'],
     ['Sound', '12 mm titanium drivers'], ['Protection', 'IP57 earbuds, IP54 case'], ['Warranty', '3 years'] ] },
+  music: { title: 'Satie, Gymnopédie No. 1', by: 'played by Robin Alciatore, from Musopen', licence: 'public domain', href: 'https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg' },
   link: { href: 'https://www.bang-olufsen.com/en/us/earphones/beograce', label: 'See Beo Grace at Bang & Olufsen' },
   compare: { price: 'US$1,500', weight: '6 g', battery: 'Up to 4.5 h, 17 h with case', loveIt: 'A beautiful piece of metal, worn like jewellery' },
   sources: ['https://www.bang-olufsen.com/en/us/earphones/beograce',

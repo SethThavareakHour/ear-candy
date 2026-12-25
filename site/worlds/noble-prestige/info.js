@@ -11,6 +11,7 @@ export default {
     ['Water', 'No rating, so keep them dry'],
     ['Price', 'US$699 list. Sold out on Noble\u2019s own store in December 2026'],
   ] },
+  music: { title: 'Grieg, Morning Mood', by: 'played by the Musopen Symphony', licence: 'public domain', href: 'https://commons.wikimedia.org/wiki/File:Grieg_-_Peer_Gynt_Suite_No._1,_Op._46_-_I._Morning_Mood_(Musopen_Symphony).flac' },
   link: { href: 'https://nobleaudio.com/products/noble-fokus-prestige-encore', label: 'See them at Noble Audio' },
   compare: { price: 'US$699', weight: 'Not published', battery: 'Up to 10 h, 35 h with case', loveIt: 'Real wood, and four drivers behind it' },
   sources: ['https://nobleaudio.com/products/noble-fokus-prestige-encore', 'https://cdn.shopify.com/s/files/1/0582/5694/9457/files/HI-2502M_Noble_Prestige_Encore__202509.pdf', 'https://www.headfonia.com/noble-fokus-prestige-encore-review/', 'https://www.engadget.com/audio/headphones/noble-audios-latest-earbuds-have-a-four-driver-setup-and-a-solid-wood-design-090000651.html'],

@@ -2,7 +2,7 @@
 // unequal length, so it never quite repeats and needs no clock.
 const RATE = 24000, seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-export default function (ac, out) {
+export default function (ac, out, { bed = false } = {}) { // bed: only the night air and the needle in the groove, to lie under a recording
   const rnd = seeded(5), t0 = ac.currentTime, nodes = [], keep = (n) => (nodes.push(n), n), gain = (v, to) => { const g = keep(ac.createGain()); g.gain.value = v; g.connect(to); return g; };
   const master = keep(ac.createGain()); master.gain.setValueAtTime(0.0001, t0); master.gain.exponentialRampToValueAtTime(1, t0 + 1.8); master.connect(out);
   const buffer = (sec, rate = RATE) => ac.createBuffer(1, Math.round(sec * rate), rate);
@@ -21,9 +21,9 @@ export default function (ac, out) {
 
   // two slow phrases, 31 and 43 seconds long, on the notes of one open chord
   const low = [146.83, 220, 246.94, 293.66], high = [329.63, 369.99, 440, 493.88, 587.33];
-  { const b = buffer(31), d = b.getChannelData(0); let t = 0.5, k = 0; while (t < 30) { bar(d, t, low[[0, 2, 1, 3, 1, 0, 3, 2][k % 8]], 0.24 + 0.07 * rnd()); if (k % 3 === 1) bar(d, t + 0.34, low[(k + 1) % 4] * 1.5, 0.10); t += 2.2 + rnd() * 1.6; k++; } loop(b, pan(-0.22, wood)); }
-  { const b = buffer(43), d = b.getChannelData(0); let t = 1.7, k = 0; while (t < 42) { const n = (rnd() * high.length) | 0; bar(d, t, high[n], 0.11 + 0.05 * rnd()); if (rnd() < 0.4) bar(d, t + 0.26 + 0.1 * rnd(), high[Math.max(0, n - 1)], 0.075); t += 2.6 + rnd() * 3.4; k++; } loop(b, pan(0.3, wood)); }
-  { const b = buffer(23), d = b.getChannelData(0); knock(d, 3.1, 118, 0.34); knock(d, 9.7, 104, 0.30); knock(d, 9.98, 104, 0.16); knock(d, 16.4, 131, 0.28); knock(d, 20.6, 96, 0.26); loop(b, pan(0.05, wood)); }
+  if (!bed) { const b = buffer(31), d = b.getChannelData(0); let t = 0.5, k = 0; while (t < 30) { bar(d, t, low[[0, 2, 1, 3, 1, 0, 3, 2][k % 8]], 0.24 + 0.07 * rnd()); if (k % 3 === 1) bar(d, t + 0.34, low[(k + 1) % 4] * 1.5, 0.10); t += 2.2 + rnd() * 1.6; k++; } loop(b, pan(-0.22, wood)); }
+  if (!bed) { const b = buffer(43), d = b.getChannelData(0); let t = 1.7, k = 0; while (t < 42) { const n = (rnd() * high.length) | 0; bar(d, t, high[n], 0.11 + 0.05 * rnd()); if (rnd() < 0.4) bar(d, t + 0.26 + 0.1 * rnd(), high[Math.max(0, n - 1)], 0.075); t += 2.6 + rnd() * 3.4; k++; } loop(b, pan(0.3, wood)); }
+  if (!bed) { const b = buffer(23), d = b.getChannelData(0); knock(d, 3.1, 118, 0.34); knock(d, 9.7, 104, 0.30); knock(d, 9.98, 104, 0.16); knock(d, 16.4, 131, 0.28); knock(d, 20.6, 96, 0.26); loop(b, pan(0.05, wood)); }
 
   // night air: brown-pink noise that swells, and the faint warmth of a needle in a groove
   { const b = buffer(11), d = b.getChannelData(0); let a = 0, c = 0; for (let i = 0; i < d.length; i++) { const w = rnd() * 2 - 1; a += (w - a) * 0.012; c += (w - c) * 0.09; d[i] = a * 2.4 + c * 0.22; } for (let i = 0; i < 6000; i++) { const k = i / 6000; d[i] = d[i] * k + d[d.length - 6000 + i] * (1 - k); } const short = buffer(11 - 6000 / RATE), e = short.getChannelData(0); e.set(d.subarray(0, e.length));

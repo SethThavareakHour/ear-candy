@@ -129,17 +129,21 @@ export function go(slug) {
 addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (!a || e.defaultPrevented) return; const id = a.getAttribute('href').slice(1); if (sections.has(id)) { e.preventDefault(); go(id); } else if (id === 'box') { e.preventDefault(); history.replaceState(null, '', '#box'); scrollTo({ top: 0 }); } });
 addEventListener('hashchange', () => sections.has(location.hash.slice(1)) && go(location.hash.slice(1)));
 
-// ───────── sound: each world has its own quiet piece
-const snd = { ac: null, now: null, on: false, bus: null, an: null, buf: null }, btn = $('#sound');
+// ───────── sound: each world has a famous piece of music, over its own quiet air
+const snd = { ac: null, now: null, on: false, bus: null, an: null, buf: null, turn: 0 }, btn = $('#sound'), tuneName = $('#tune');
 async function tune(slug) {
-  snd.now?.stop?.(); snd.now = null; if (!snd.on || !slug) return;
-  try { const m = await import(`../worlds/${slug}/sound.js`); if (snd.on && cur === slug) snd.now = m.default(snd.ac, snd.bus); } catch (e) { console.warn('sound', slug, e); }
+  const turn = ++snd.turn, mine = () => turn === snd.turn, { ac, bus } = snd, playing = []; snd.now?.stop(); snd.now = { stop() { for (const s of playing.splice(0)) s.stop(); } }; tuneName.textContent = ''; if (!snd.on || !slug) return;
+  const air = import(`../worlds/${slug}/sound.js`).then((m) => { if (mine()) playing.push(m.default(ac, bus, { bed: true })); return m; }); air.catch(() => {}); const say = setTimeout(() => { if (mine()) tuneName.textContent = 'Loading the music…'; }, 400);
+  try { const m = await import('../lib/music.js'), b = await m.load(ac, slug); if (mine()) { playing.push(m.play(ac, bus, b)); tuneName.textContent = infos.get(slug).music.title; } }
+  catch (e) { console.warn('music', slug, e); if (mine()) { tuneName.textContent = ''; const m = await air.catch(() => null); if (m && mine()) { snd.now.stop(); playing.push(m.default(ac, bus)); } } } // no recording: the world plays its own quiet piece
+  clearTimeout(say);
 }
 btn.addEventListener('click', async () => {
   snd.on = !snd.on; btn.textContent = snd.on ? 'Sound on' : 'Sound off'; btn.setAttribute('aria-pressed', snd.on);
   if (snd.on && !snd.ac) { const ac = (snd.ac = new AudioContext()); snd.bus = ac.createGain(); snd.an = ac.createAnalyser(); snd.an.fftSize = 1024; snd.an.smoothingTimeConstant = 0.82; snd.buf = new Uint8Array(512); snd.bus.connect(snd.an).connect(ac.destination); }
   await snd.ac?.resume(); tune(cur);
 });
+document.addEventListener('visibilitychange', () => { if (document.hidden) snd.ac?.suspend(); else if (snd.on) snd.ac?.resume(); }); // no music from a page nobody is looking at
 const band = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += snd.buf[i]; return s / (b - a) / 255; };
 shell.listen = () => { if (!snd.on || !snd.an) return (input.audio = null); snd.an.getByteFrequencyData(snd.buf); input.audio = { level: clamp(band(1, 180) * 2.4, 0, 1), low: clamp(band(1, 14) * 1.5, 0, 1), high: clamp(band(60, 260) * 3.4, 0, 1) }; };
 const mark = shell.onchange; shell.onchange = (slug) => { mark(slug); tune(slug); };
@@ -150,6 +154,7 @@ const mark = shell.onchange; shell.onchange = (slug) => { mark(slug); tune(slug)
   const src = slugs.flatMap((s) => (infos.get(s).sources || []).map((u) => [s, u]));
   $('#choose').append(el('h2', { textContent: 'All three, side by side' }), el('table', {}, el('thead', {}, el('tr', {}, ...['Pair', 'Price', 'One bud', 'Battery', 'Choose it for'].map((t) => el('th', { scope: 'col', textContent: t })))), el('tbody', {}, ...rows)),
     el('p', { className: 'note', textContent: 'An independent study, not connected with any of the makers. The 3D models were made from public photographs and leave out the logos. Prices and figures were checked in December 2026 and can change.' }),
+    el('details', {}, el('summary', { textContent: 'The music' }), el('ul', { className: 'music' }, ...slugs.map((s) => { const m = infos.get(s).music, out = (href, textContent) => el('a', { href, textContent, target: '_blank', rel: 'noopener' }); return el('li', {}, out(m.href, m.title), `, ${m.by} (`, m.terms ? out(m.terms, m.licence) : m.licence, ')'); }))),
     el('details', {}, el('summary', { textContent: 'Where the facts come from' }), el('ul', {}, ...src.map(([s, u]) => el('li', {}, el('span', { textContent: infos.get(s).name + ' ' }), el('a', { href: u, textContent: new URL(u).hostname.replace('www.', ''), target: '_blank', rel: 'noopener' }))))));
 }
 

@@ -1,0 +1,32 @@
+// Cut the music for the showcases from the full recordings: node forge/music.mjs <folder with satie.ogg, grieg.flac, bizet.ogg>
+// Trims at a natural pause, evens out the loudness, fades, and lets Windows compress to mp3. The recordings are listed in site/music/README.md.
+import { chromium } from 'playwright-core'; import http from 'node:http'; import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { join, resolve } from 'node:path';
+const D = resolve(process.argv[2]), cuts = [ // from, to, fade in, fade out (seconds), loudness (dB)
+  ['satie.ogg', 'beo-grace', 1.95, 90.2, 0.05, 1.6, -21], ['grieg.flac', 'noble-prestige', 0, 98.6, 0.05, 2.2, -20], ['bizet.ogg', 'devialet-gemini', 34.45, 129.7, 0.05, 0.9, -20] ];
+const s = http.createServer((r, w) => { if (r.url === '/favicon.ico') return w.writeHead(404).end(); w.writeHead(200, { 'content-type': r.url === '/' ? 'text/html' : 'application/octet-stream' }); w.end(r.url === '/' ? '<p>' : readFileSync(join(D, r.url))); }); await new Promise((r) => s.listen(0, '127.0.0.1', r));
+const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true }), pg = await b.newPage(); await pg.goto(`http://127.0.0.1:${s.address().port}/`);
+for (const [file, slug, from, to, fin, fout, want] of cuts) {
+  const r = await pg.evaluate(async ([file, from, to, fin, fout, want]) => {
+    const R = 44100, a = await new OfflineAudioContext(2, 1, R).decodeAudioData(await (await fetch('/' + file)).arrayBuffer()), i0 = Math.round(from * R), n = Math.round((to - from) * R), rest = Math.round(1.2 * R), ch = [0, 1].map((c) => a.getChannelData(Math.min(c, a.numberOfChannels - 1)).slice(i0, i0 + n)), m = ch[0].length;
+    // like a hand on the volume: soft passages come up a little and loud ones down, slowly enough that nobody notices
+    const H = 2205, N = Math.ceil(m / H), pw = new Float32Array(N), lv = new Float32Array(N); for (let b = 0; b < N; b++) { let e = 0; for (let i = b * H; i < Math.min(m, (b + 1) * H); i++) e += ch[0][i] ** 2 + ch[1][i] ** 2; pw[b] = e / H / 2; }
+    let mean = 0; for (const v of pw) mean += v / N; for (let b = 0; b < N; b++) { let e = 0, w = 0; for (let j = Math.max(0, b - 60); j <= Math.min(N - 1, b + 60); j++) { const k = 0.5 + 0.5 * Math.cos(Math.PI * (j - b) / 61); e += pw[j] * k; w += k; } lv[b] = Math.min(6, Math.max(-6, 5 * Math.log10(mean / (e / w + 1e-9)))); }
+    for (let i = 0; i < m; i++) { const x = i / H - 0.5, b = Math.min(N - 1, Math.max(0, Math.floor(x))), c = Math.min(N - 1, b + 1), k = 10 ** ((lv[b] + (lv[c] - lv[b]) * Math.min(1, Math.max(0, x - b))) / 20); ch[0][i] *= k; ch[1][i] *= k; }
+    let q = 0; for (const d of ch) for (const v of d) q += v * v; const gain = 10 ** ((want - 10 * Math.log10(q / m / 2)) / 20), top = 0.89, hold = Math.round(0.006 * R), g = new Float32Array(m).fill(1);
+    for (let i = 0; i < m; i++) { const p = Math.max(Math.abs(ch[0][i]), Math.abs(ch[1][i])) * gain; if (p > top) { const k = top / p; for (let j = Math.max(0, i - hold); j <= i; j++) if (g[j] > k) g[j] = k; } } // peaks are eased down, never cut off
+    let k = 1, eased = 0; for (let i = 0; i < m; i++) { if (g[i] < 0.999) eased++; k = Math.min(g[i], k + (1 - k) * 0.00012); g[i] = k; } for (let i = m - 2, w = 1; i >= 0; i--) { w = Math.min(g[i], w + (1 - w) * 0.012); g[i] = w; }
+    const o = new Int16Array((m + rest) * 2); let pk = 0; for (let i = 0; i < m; i++) { const t = i / R, l = (m - i) / R, e = Math.min(1, t / fin) * Math.sin(Math.min(1, l / fout) * Math.PI / 2) ** 2; for (let c = 0; c < 2; c++) { const v = ch[c][i] * gain * g[i] * e; pk = Math.max(pk, Math.abs(v)); o[i * 2 + c] = Math.round(v * 32767); } }
+    const u = new Uint8Array(o.buffer); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return { pcm: btoa(t), gain, pk, eased: eased / m };
+  }, [file, from, to, fin, fout, want]);
+  const pcm = Buffer.from(r.pcm, 'base64'), h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(44100, 24); h.writeUInt32LE(176400, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  const wav = join(D, slug + '.wav'), out = resolve('site/music'); writeFileSync(wav, Buffer.concat([h, pcm]));
+  execFileSync('powershell.exe', ['-NoProfile', '-Command', `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null=[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]; $null=[Windows.Media.Transcoding.MediaTranscoder,Windows.Media,ContentType=WindowsRuntime]; $null=[Windows.Media.MediaProperties.MediaEncodingProfile,Windows.Media,ContentType=WindowsRuntime]
+$x=[System.WindowsRuntimeSystemExtensions].GetMethods(); $op=($x|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1'})[0]; $act=($x|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncActionWithProgress\`1'})[0]
+function Wait-Op($t,$o){ $k=$op.MakeGenericMethod($t).Invoke($null,@($o)); $k.Wait(); $k.Result }
+$i=Wait-Op ([Windows.Storage.StorageFile]) ([Windows.Storage.StorageFile]::GetFileFromPathAsync('${wav}')); $d=Wait-Op ([Windows.Storage.StorageFolder]) ([Windows.Storage.StorageFolder]::GetFolderFromPathAsync('${out}')); $f=Wait-Op ([Windows.Storage.StorageFile]) ($d.CreateFileAsync('${slug}.mp3',[Windows.Storage.CreationCollisionOption]::ReplaceExisting))
+$p=[Windows.Media.MediaProperties.MediaEncodingProfile]::CreateMp3([Windows.Media.MediaProperties.AudioEncodingQuality]::Medium); $p.Audio.Bitrate=112000; $p.Audio.SampleRate=44100; $p.Audio.ChannelCount=2
+$r=Wait-Op ([Windows.Media.Transcoding.PrepareTranscodeResult]) ((New-Object Windows.Media.Transcoding.MediaTranscoder).PrepareFileTranscodeAsync($i,$f,$p)); if(-not $r.CanTranscode){ throw $r.FailureReason }; $act.MakeGenericMethod([double]).Invoke($null,@($r.TranscodeAsync())).Wait()`], { stdio: 'inherit' });
+  rmSync(wav); console.log(slug, 'gain', r.gain.toFixed(2), 'peak', r.pk.toFixed(2), 'eased', (r.eased * 100).toFixed(2) + '%', Math.round(statSync(join(out, slug + '.mp3')).size / 1024), 'KB');
+}
+await b.close(); process.exit(0);

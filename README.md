@@ -8,7 +8,7 @@ Meli (μέλι) is Greek for honey, and one letter away from *melos*, song. A 3D
 - **Noble Audio FoKus Prestige Encore**: a misty forest and a log that plays like a record
 - **Devialet Gemini II Opéra de Paris**: an opera stage behind a painted curtain
 
-Drag to turn an earbud, tap it for a small surprise, and switch on the sound at the top right.
+Drag to turn an earbud, tap it for a small surprise, and switch on the sound at the top right: Satie for the metal sea, Grieg for the forest, Bizet for the opera.
 
 ## Run it on your computer
 
@@ -27,6 +27,7 @@ Then open http://localhost:5173.
 | `site/` | The website, exactly as it is hosted |
 | `site/worlds/` | One folder per pair: scene, text and sound |
 | `site/js/entrances/` | How a showcase opens: `v2.js` has a drop, tree rings and a fan; `v1.js` is the first porthole. Choose in `site/js/order.js`, or add `?entrance=v1` to the address |
+| `site/music/` | The three recordings, with their sources and licences |
 | `site/models/` | The finished 3D models (`.glb`) |
 | `forge/` | The code that sculpts the models. `npm install`, then for example `npm run bake -- beo-grace` |
 | `research/` | Measurements, facts and sources for each pair |
