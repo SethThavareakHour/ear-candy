@@ -1,0 +1,18 @@
+{
+  "name": "earbuds-showcase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "bake": "node forge/bake.mjs",
+    "shoot": "node tools/shoot.mjs"
+  },
+  "dependencies": {
+    "meshoptimizer": "^1.3.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6"
+  }
+}

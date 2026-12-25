@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ear candy</title>
+<meta name="claude:search" content="Ear candy: a 3D showcase of three of the finest wireless earbuds. Open a confectioner's box, pick a pair, and scroll through a small world made for it, with a 3D earbud you can turn, its story and its facts. Ends with a side-by-side comparison of price, weight and battery.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2715%27 fill=%27%23d42a43%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%278%27 fill=%27%23fbeee2%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Elsie+Swash+Caps:wght@900&family=Elsie:wght@400;900&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<header id="bar"><a href="#box" id="home">Ear candy</a><button id="sound" type="button" aria-pressed="false">Sound off</button></header>
+<nav id="dots" aria-label="The three pairs"></nav>
+<main id="main">
+  <section id="box">
+    <h1>Ear candy</h1>
+    <p>Three of the finest pairs of earbuds made today, each in a small world of its own. Pick one.</p>
+    <ul id="tray"></ul>
+  </section>
+  <div id="worlds"></div>
+  <section id="choose"></section>
+</main>
+<script type="module" src="js/shell.js"></script>
+</body>
+</html>

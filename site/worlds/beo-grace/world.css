@@ -1,0 +1,7 @@
+/* Italiana is as slim as the stem. Give its hairlines a breath of weight so they hold on the pale sea. */
+[data-world="beo-grace"] { --display: "Italiana", Georgia, serif; }
+[data-world="beo-grace"] .panel h2 { font-size: clamp(44px, 6.3vw, 104px); line-height: .98; letter-spacing: -.005em; -webkit-text-stroke: .35px currentColor; white-space: nowrap; }
+[data-world="beo-grace"] .panel h3 { font-size: clamp(30px, 3.35vw, 54px); line-height: 1.1; -webkit-text-stroke: .3px currentColor; }
+[data-world="beo-grace"] .panel.story p { max-width: 32ch; }
+[data-world="beo-grace"] .panel dt { opacity: .8; }
+@media (max-aspect-ratio: 1/1) { [data-world="beo-grace"] .panel h2 { font-size: clamp(42px, 13vw, 84px); } [data-world="beo-grace"] .panel h3 { font-size: clamp(28px, 7.4vw, 46px); } }
