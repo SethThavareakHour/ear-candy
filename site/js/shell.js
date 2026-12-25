@@ -93,7 +93,7 @@ function tick(now) {
   shell.listen?.();
   if (slug) paint(slug, p, over, dt); else if (home && shell.home) { if (held) { held = 0; $('#wait').classList.remove('inside'); if (!shell.stuck) window.__status(''); } delete document.documentElement.dataset.live; shell.home(dt, now); } else canvas.style.visibility = 'hidden';
   // keep it fluid on modest GPUs: shed resolution before shedding frames
-  if (stage && (slug || (home && shell.opened)) && document.visibilityState === 'visible') { frames++; slow += dt > 1 / 42 ? 1 : 0; if (frames > 90) { if (slow > 45 && stage.scale > 0.5) { stage.scale *= 0.8; stage.resize(innerWidth, innerHeight); } frames = slow = 0; } }
+  if (stage && (slug || (home && shell.opened)) && document.visibilityState === 'visible') { frames++; slow += dt > 1 / 48 ? 1 : 0; if (frames > 50) { if (slow > 22 && stage.scale > 0.5) { stage.scale *= 0.8; stage.resize(innerWidth, innerHeight); } frames = slow = 0; } }
 }
 addEventListener('resize', () => stage?.resize(innerWidth, innerHeight));
 

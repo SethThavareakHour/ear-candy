@@ -7,7 +7,7 @@ const FULL = { x: 0, y: 0, w: 1, h: 1 };
 
 export class Stage {
   constructor(canvas, { calm = false } = {}) {
-    this.canvas = canvas; this.calm = calm; this.worlds = new Map(); this.dpr = Math.min(devicePixelRatio || 1, 2); this.scale = 1;
+    this.canvas = canvas; this.calm = calm; this.worlds = new Map(); this.dpr = Math.min(devicePixelRatio || 1, kit.eager ? 2 : 1.6); /* phones: a third fewer pixels, hardly visible on a small screen */ this.scale = 1;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', outputBufferType: THREE.HalfFloatType }));
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping;
     r.debug.checkShaderErrors = /[?&](manual|backdrop)\b/.test(location.search); // asking for errors makes the browser wait for every shader
