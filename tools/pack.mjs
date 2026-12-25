@@ -11,6 +11,6 @@ rmSync(D, { recursive: true, force: true }); let n = 0; for (const f of files) {
   if (/\.(glb|mp3)$/.test(f)) { const o = t.replace(/(glb|mp3)$/, 'js'); writeFileSync(o, `export default '${readFileSync(f).toString('base64')}';\n`); n += statSync(o).size; }
   else if (f.endsWith('kit.js')) { const a = readFileSync(f, 'utf8'), b = a.replace("const MODEL = 'glb'", "const MODEL = 'js'"); if (a === b) throw new Error('model switch not found'); writeFileSync(t, b); n += b.length; }
   else if (f.endsWith('music.js')) { const a = readFileSync(f, 'utf8'), b = a.replace("const MUSIC = 'mp3'", "const MUSIC = 'js'"); if (a === b) throw new Error('music switch not found'); writeFileSync(t, b); n += b.length; }
-  else if (f.endsWith('index.html')) { const b = readFileSync(f, 'utf8').replace(/rel="preload" as="fetch" crossorigin (href="[^"]*)\.glb/g, 'rel="modulepreload" $1.js'); writeFileSync(t, b); n += b.length; }
+  else if (f.endsWith('index.html')) { const b = readFileSync(f, 'utf8').replace(/,"\.\/[^"]+":"[^"]+\?v=\w+"/g, '').replace(/\?v=\w+/g, '') /* there every version already has its own files */.replace(/rel="preload" as="fetch" crossorigin (href="[^"]*)\.glb/g, 'rel="modulepreload" $1.js'); writeFileSync(t, b); n += b.length; }
   else { cpSync(f, t); n += statSync(f).size; } }
 console.log(files.size, 'files', (n / 1e6).toFixed(2), 'MB'); for (const f of [...files].sort()) console.log(' ', relative(S, f).replaceAll('\\', '/'), statSync(f).size);

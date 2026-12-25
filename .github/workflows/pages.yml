@@ -11,6 +11,7 @@ jobs:
     environment: { name: github-pages, url: '${{ steps.deployment.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v7
+      - run: node tools/weigh.mjs # the addresses made from the files' contents are always right, even if somebody forgot
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: { path: site }

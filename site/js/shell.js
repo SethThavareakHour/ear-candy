@@ -12,7 +12,7 @@ const holder = $('#worlds'), sections = new Map();
 const link = (href) => el('link', { rel: 'stylesheet', href });
 for (const slug of slugs) {
   const i = infos.get(slug), [a, b, c] = i.sides, side = (s) => (s === 'right' ? 'right' : 'left');
-  document.head.append(link(`worlds/${slug}/world.css`));
+  document.head.append(link(import.meta.resolve(`../worlds/${slug}/world.css`)));
   const panels = [
     el('div', { className: `panel title ${side(a)}` }, el('p', { className: 'maker', textContent: i.maker }), el('h2', { textContent: i.name }), el('p', { textContent: i.intro }), i.hint ? el('p', { className: 'hint', textContent: i.hint }) : null),
     el('div', { className: `panel story ${side(b)}` }, el('h3', { textContent: i.story.title }), el('p', { textContent: i.story.text })),
